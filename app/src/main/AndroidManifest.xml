@@ -4,7 +4,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="STALKER: Камчатка"
+        android:label="Учебный тренажёр ЧС"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
             android:name=".MainActivity"
