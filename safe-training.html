@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STALKER: Камчатка — учебный центр ЧС</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:dark;--bg:#101510;--panel:#1b241b;--line:#526044;--amber:#e3b65b;--muted:#a9b29a;--green:#a6c17b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#e8e7d8;font:15px system-ui, sans-serif}
+header{padding:16px;background:#20291e;border-bottom:1px solid var(--line)}h1{margin:0;color:var(--amber);font-size:20px;letter-spacing:1px}header p{margin:5px 0 0;color:var(--muted);font-size:12px}
+main{display:grid;grid-template-columns:minmax(260px,340px) 1fr;min-height:calc(100vh - 76px)}
+aside{padding:14px;background:var(--panel);border-right:1px solid var(--line);overflow:auto}
+section{border:1px solid var(--line);padding:12px;margin-bottom:12px;background:#151c15}
+h2{font-size:14px;color:var(--amber);margin:0 0 10px;text-transform:uppercase;letter-spacing:.8px}
+label{display:block;color:var(--muted);font-size:12px;margin:9px 0 4px}
+select,input,button{width:100%;padding:10px;background:#0d130e;color:#eee;border:1px solid var(--line);border-radius:3px}
+button{cursor:pointer;color:var(--amber);font-weight:700;margin-top:8px}button:hover{background:#293322}
+#map{height:100%;min-height:520px;background:#222}
+.status{color:var(--green);font-weight:700}.small{font-size:12px;color:var(--muted);line-height:1.45}
+.notice{border-left:3px solid var(--amber);padding:9px;background:#282719;font-size:12px;line-height:1.5}
+#readout{line-height:1.55}.leaflet-container{background:#202820}
+@media(max-width:760px){main{grid-template-columns:1fr}#map{min-height:55vh;grid-row:1}aside{border-right:0}}
+</style></head>
+<body>
+<header><h1>STALKER: КАМЧАТКА // УЧЕБНЫЙ ЦЕНТР ЧС</h1><p>Тактический интерфейс · карта происшествий · учебные инструкции</p></header>
+<main>
+<aside>
+<section><h2>01 / Сценарий</h2>
+<label for="kind">Тип учебного происшествия</label>
+<select id="kind"><option value="chem">Химическая авария на предприятии</option><option value="rad">Радиационная авария</option><option value="fire">Пожар / задымление</option><option value="industrial">Промышленная авария</option></select>
+<label for="subtype">Категория объекта / сигнал</label>
+<select id="subtype"><option>Аварийный выброс — вещество не установлено</option><option>Аммиак — учебное оповещение</option><option>Хлор — учебное оповещение</option><option>Радиационная тревога — требуется проверка измерений</option><option>Пожар — задымление</option></select>
+<div class="small">Выбор категории меняет только учебную памятку. Распространение вещества и прогноз поражения не рассчитываются.</div>
+</section>
+<section><h2>02 / Координаты</h2>
+<p class="small">Нажми на карту, чтобы поставить точку происшествия. Вторым нажатием можно поставить своё условное местоположение. Маркеры можно перетаскивать.</p>
+<button id="incidentBtn">Режим: точка происшествия</button><button id="userBtn">Режим: моё местоположение</button>
+<button id="geoBtn">Определить меня по GPS</button>
+<div id="readout" class="small">Точка происшествия: не выбрана<br>Моё местоположение: не выбрано<br>Расстояние: —</div>
+</section>
+<section><h2>03 / Учебные действия</h2><div id="advice" class="small"></div></section>
+<section><h2>04 / Дозиметр</h2>
+<label for="rate">Измеренная мощность дозы (мкЗв/ч)</label><input id="rate" type="number" min="0" step="0.01" value="0">
+<label for="hours">Время (ч)</label><input id="hours" type="number" min="0" step="0.1" value="1">
+<button id="doseBtn">Рассчитать условную дозу</button><p id="doseOut" class="status">Результат: 0 мкЗв</p>
+<p class="small">Упрощённая оценка: измеренное значение × время при условии постоянного показания. Не заменяет дозиметрический контроль и официальные указания.</p>
+</section>
+<div class="notice">При реальной аварии не приближайся к месту происшествия. Следуй сообщениям МЧС и местных властей, указаниям экстренных служб и официальным маршрутам эвакуации. Не используй эту карту для оценки безопасной зоны.</div>
+</aside>
+<div id="map" aria-label="Учебная карта Камчатки"></div>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map').setView([55.5,160],5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+let mode='incident',incident=null,user=null,line=null;
+const incidentIcon=L.divIcon({className:'',html:'<div style="background:#d65b43;border:2px solid #ffe0a0;border-radius:50%;width:18px;height:18px;box-shadow:0 0 12px #d65b43"></div>',iconSize:[18,18],iconAnchor:[9,9]});
+const userIcon=L.divIcon({className:'',html:'<div style="background:#6ea9d8;border:2px solid white;border-radius:50%;width:16px;height:16px"></div>',iconSize:[16,16],iconAnchor:[8,8]});
+function update(){
+ let a=incident?incident.getLatLng():null,b=user?user.getLatLng():null,dist=a&&b?map.distance(a,b):null;
+ document.getElementById('readout').innerHTML='Точка происшествия: '+(a?a.lat.toFixed(5)+', '+a.lng.toFixed(5):'не выбрана')+'<br>Моё местоположение: '+(b?b.lat.toFixed(5)+', '+b.lng.toFixed(5):'не выбрано')+'<br>Расстояние по прямой: '+(dist?(dist/1000).toFixed(2)+' км':'—');
+ if(line)map.removeLayer(line);if(a&&b)line=L.polyline([a,b],{color:'#e3b65b',dashArray:'6 7'}).addTo(map);
+}
+function markerAt(ll,type){
+ let m=L.marker(ll,{draggable:true,icon:type==='incident'?incidentIcon:userIcon}).addTo(map);
+ m.on('drag',update);m.on('dragend',update);return m;
+}
+map.on('click',e=>{if(mode==='incident'){if(incident)map.removeLayer(incident);incident=markerAt(e.latlng,'incident')}else{if(user)map.removeLayer(user);user=markerAt(e.latlng,'user')}update()});
+document.getElementById('incidentBtn').onclick=()=>{mode='incident';document.getElementById('incidentBtn').textContent='Режим: точка происшествия';document.getElementById('userBtn').textContent='Режим: моё местоположение'};
+document.getElementById('userBtn').onclick=()=>{mode='user';document.getElementById('userBtn').textContent='Режим: моё местоположение';document.getElementById('incidentBtn').textContent='Режим: точка происшествия'};
+document.getElementById('geoBtn').onclick=()=>{if(!navigator.geolocation){alert('Геолокация недоступна в этом браузере');return}navigator.geolocation.getCurrentPosition(p=>{if(user)map.removeLayer(user);user=markerAt([p.coords.latitude,p.coords.longitude],'user');map.setView([p.coords.latitude,p.coords.longitude],12);update()},()=>alert('Не удалось получить координаты. Можно отметить точку вручную.'),{enableHighAccuracy:true,timeout:10000})};
+const advice={
+chem:'Химическая тревога: зайди в помещение, закрой окна и двери, отключи приточную вентиляцию, если это безопасно. Следи за официальными сообщениями. Не выходи проверять место аварии.',
+rad:'Радиационная тревога: укройся в капитальном здании, отойди от окон, следи за официальными указаниями. Не принимай препараты йода без распоряжения органов здравоохранения.',
+fire:'Пожар / дым: уходи от дыма и огня, используй безопасный выход, не пользуйся лифтом. Позвони 112, если есть непосредственная опасность.',
+industrial:'Промышленная авария: не приближайся к объекту, не трогай неизвестные вещества и предметы. Выполняй указания экстренных служб.'
+};
+function showAdvice(){document.getElementById('advice').textContent=advice[document.getElementById('kind').value]}
+document.getElementById('kind').onchange=showAdvice;showAdvice();
+document.getElementById('doseBtn').onclick=()=>{let r=Math.max(0,Number(document.getElementById('rate').value)||0),h=Math.max(0,Number(document.getElementById('hours').value)||0);document.getElementById('doseOut').textContent='Условная накопленная доза: '+(r*h).toFixed(2)+' мкЗв'};
+document.getElementById('subtype').onchange=e=>{let v=e.target.value;if(v.includes('Аммиак')||v.includes('Хлор'))document.getElementById('kind').value='chem';else if(v.includes('Радиационная'))document.getElementById('kind').value='rad';showAdvice()};
+</script></body></html>
