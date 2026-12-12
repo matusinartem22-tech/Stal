@@ -3,6 +3,8 @@ name: Build Android APK and Windows EXE
 on:
   workflow_dispatch:
   push:
+    branches:
+      - "review/neutral-branding-safety-fixes"
     tags:
       - "v*"
 
