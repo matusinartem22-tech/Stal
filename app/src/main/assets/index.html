@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#11170f">
+<title>STALKER: Камчатка</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#10150f;--panel:#1b2418;--line:#526044;--amber:#d4b36b;--text:#d9decf;--muted:#9da88d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px Arial,sans-serif}
+header{padding:14px;background:#151d13;border-bottom:1px solid var(--line)}
+h1{font-size:18px;letter-spacing:1px;color:var(--amber);margin:0}small{color:var(--muted)}
+nav{display:flex;gap:6px;padding:8px;background:#141b12;overflow-x:auto}
+button{background:#263321;color:var(--text);border:1px solid var(--line);padding:10px;border-radius:5px;white-space:nowrap}
+button.active{border-color:var(--amber);color:var(--amber)}
+main{padding:10px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:12px;margin-bottom:10px}
+#map{height:55vh;min-height:320px;border:1px solid var(--line);border-radius:6px}
+h2{font-size:16px;color:var(--amber);margin:0 0 9px}.hint{color:var(--muted);font-size:13px;line-height:1.45}
+input{width:100%;padding:10px;background:#0e140d;color:var(--text);border:1px solid var(--line);margin:5px 0 10px}
+.page{display:none}.page.active{display:block}.value{color:var(--amber);font-weight:bold}
+.leaflet-container{background:#182018}
+</style>
+</head>
+<body>
+<header><h1>STALKER: КАМЧАТКА</h1><small>ПДА • учебная версия 0.1</small></header>
+<nav>
+<button class="active" data-page="mapPage">Карта</button>
+<button data-page="chemPage">Хим. тревога</button>
+<button data-page="radPage">Радиация</button>
+<button data-page="logPage">Журнал</button>
+</nav>
+<main>
+<section id="mapPage" class="page active">
+<div class="panel">
+<h2>Карта территории</h2>
+<div class="hint">Нажми на карту, чтобы поставить точку A и точку B. При следующем нажатии после двух точек начнёшь новую пару. Метки можно перетаскивать.</div>
+<p>Расстояние: <span class="value" id="distance">—</span></p>
+<div id="map"></div>
+<p class="hint">© OpenStreetMap contributors. Для загрузки карты требуется интернет.</p>
+</div>
+</section>
+<section id="chemPage" class="page">
+<div class="panel"><h2>Химическая тревога</h2>
+<p>Учебный раздел: проверяй официальные оповещения, используй только достоверные измерения и выполняй инструкции экстренных служб.</p>
+<ul><li>Следуй указаниям официального оповещения и местных служб.</li><li>Не трогай неизвестные жидкости, порошки и предметы.</li><li>Не пытайся самостоятельно исследовать подозрительную зону.</li></ul>
+<p class="hint">Приложение не моделирует распространение опасных веществ и не рассчитывает зоны поражения.</p>
+</div></section>
+<section id="radPage" class="page">
+<div class="panel"><h2>Радиация — учебный расчёт</h2>
+<label for="rate">Измеренная мощность дозы (мкЗв/ч)</label><input id="rate" type="number" min="0" step="0.01" value="0.1">
+<label for="hours">Время пребывания (ч)</label><input id="hours" type="number" min="0" step="0.1" value="1">
+<button id="calc">Рассчитать</button>
+<p>Накопленная внешняя доза: <span class="value" id="dose">0.10 мкЗв</span></p>
+<p class="hint">Упрощённая оценка: измеренная мощность дозы × время при условии постоянного показания. Это не прогноз выпадений или последствий аварии. При тревоге следуй официальным инструкциям.</p>
+</div></section>
+<section id="logPage" class="page">
+<div class="panel"><h2>Журнал ПДА</h2><p id="log">Система запущена. Учебный режим активен.</p><button id="logPoint">Записать расстояние</button></div>
+</section>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const buttons=document.querySelectorAll('nav button');
+buttons.forEach(b=>b.onclick=()=>{
+  buttons.forEach(x=>x.classList.remove('active'));b.classList.add('active');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(b.dataset.page).classList.add('active');
+  if(window.map)setTimeout(()=>map.invalidateSize(),100);
+});
+const map=L.map('map').setView([55.5,160],5);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  maxZoom:19,attribution:'&copy; OpenStreetMap contributors'
+}).addTo(map);
+let points=[],line=null;
+function updateDistance(){
+  if(points.length===2){
+    const km=map.distance(points[0].getLatLng(),points[1].getLatLng())/1000;
+    document.getElementById('distance').textContent=km.toFixed(2)+' км';
+    if(line)map.removeLayer(line);
+    line=L.polyline(points.map(m=>m.getLatLng()),{color:'#d4b36b'}).addTo(map);
+  }else document.getElementById('distance').textContent='—';
+}
+map.on('click',e=>{
+  if(points.length===2){points.forEach(m=>map.removeLayer(m));points=[];if(line)map.removeLayer(line);line=null;}
+  const marker=L.marker(e.latlng,{draggable:true}).addTo(map);
+  marker.on('drag',updateDistance);marker.on('dragend',updateDistance);
+  points.push(marker);updateDistance();
+});
+document.getElementById('calc').onclick=()=>{
+  const rate=Math.max(0,Number(document.getElementById('rate').value)||0);
+  const hours=Math.max(0,Number(document.getElementById('hours').value)||0);
+  document.getElementById('dose').textContent=(rate*hours).toFixed(2)+' мкЗв';
+};
+document.getElementById('logPoint').onclick=()=>{
+  document.getElementById('log').textContent='Текущее расстояние: '+document.getElementById('distance').textContent+' • учебная запись';
+};
+</script>
+</body>
+</html>
