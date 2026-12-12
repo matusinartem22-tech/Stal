@@ -16,6 +16,8 @@ class MainActivity : Activity() {
         webView = WebView(this)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
+        webView.settings.loadsImagesAutomatically = true
+        webView.settings.javaScriptCanOpenWindowsAutomatically = false
         webView.webViewClient = WebViewClient()
         webView.webChromeClient = WebChromeClient()
         setContentView(webView)
