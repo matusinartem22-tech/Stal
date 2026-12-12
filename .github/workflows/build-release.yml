@@ -11,6 +11,9 @@ on:
 permissions:
   contents: write
 
+env:
+  BUILD_TAG: v0.5-build-${{ github.run_number }}
+
 jobs:
   android:
     name: Build Android APK
@@ -37,7 +40,7 @@ jobs:
         run: gradle assembleDebug
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk Uchebny-Trenazher-CHS-Android-debug.apk
-      - name: Upload APK artifact
+      - name: Upload APK for release assembly
         uses: actions/upload-artifact@v4
         with:
           name: Android-APK
@@ -59,7 +62,7 @@ jobs:
         run: npm install
       - name: Build Windows EXE
         run: npm run dist:win
-      - name: Upload Windows installer artifact
+      - name: Upload EXE for release assembly
         uses: actions/upload-artifact@v4
         with:
           name: Windows-EXE
@@ -68,19 +71,28 @@ jobs:
           retention-days: 30
 
   publish:
-    name: Publish GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    name: Publish direct APK and EXE downloads
+    if: always() && needs.android.result == 'success' && needs.windows.result == 'success'
     needs: [android, windows]
     runs-on: ubuntu-latest
     steps:
-      - name: Download build artifacts
+      - name: Download APK artifact
         uses: actions/download-artifact@v4
         with:
+          name: Android-APK
           path: release-files
-      - name: Publish release with APK and EXE
+      - name: Download EXE artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Windows-EXE
+          path: release-files
+      - name: Publish release with direct files
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || env.BUILD_TAG }}
+          target_commitish: ${{ github.sha }}
+          name: Учебный тренажёр ЧС ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || env.BUILD_TAG }}
           generate_release_notes: true
           files: |
-            release-files/Android-APK/*.apk
-            release-files/Windows-EXE/*.exe
+            release-files/*.apk
+            release-files/*.exe
