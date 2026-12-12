@@ -1,99 +1,32 @@
 <!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#11170f">
-<title>STALKER: Камчатка</title>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10160f"><title>STALKER: Камчатка — ПДА</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-:root{--bg:#10150f;--panel:#1b2418;--line:#526044;--amber:#d4b36b;--text:#d9decf;--muted:#9da88d}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px Arial,sans-serif}
-header{padding:14px;background:#151d13;border-bottom:1px solid var(--line)}
-h1{font-size:18px;letter-spacing:1px;color:var(--amber);margin:0}small{color:var(--muted)}
-nav{display:flex;gap:6px;padding:8px;background:#141b12;overflow-x:auto}
-button{background:#263321;color:var(--text);border:1px solid var(--line);padding:10px;border-radius:5px;white-space:nowrap}
-button.active{border-color:var(--amber);color:var(--amber)}
-main{padding:10px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:12px;margin-bottom:10px}
-#map{height:55vh;min-height:320px;border:1px solid var(--line);border-radius:6px}
-h2{font-size:16px;color:var(--amber);margin:0 0 9px}.hint{color:var(--muted);font-size:13px;line-height:1.45}
-input{width:100%;padding:10px;background:#0e140d;color:var(--text);border:1px solid var(--line);margin:5px 0 10px}
-.page{display:none}.page.active{display:block}.value{color:var(--amber);font-weight:bold}
-.leaflet-container{background:#182018}
-</style>
-</head>
-<body>
-<header><h1>STALKER: КАМЧАТКА</h1><small>ПДА • учебная версия 0.1</small></header>
-<nav>
-<button class="active" data-page="mapPage">Карта</button>
-<button data-page="chemPage">Хим. тревога</button>
-<button data-page="radPage">Радиация</button>
-<button data-page="logPage">Журнал</button>
-</nav>
+:root{--bg:#10160f;--panel:#1b2418;--line:#586447;--amber:#d9b66d;--text:#e0e4d7;--muted:#a1aa92;--red:#c66c55;--blue:#79a9c5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px Arial,sans-serif}header{padding:14px;background:#151e13;border-bottom:1px solid var(--line)}h1{font-size:18px;letter-spacing:1px;color:var(--amber);margin:0}small,.hint{color:var(--muted)}nav{display:flex;gap:6px;padding:8px;background:#141c12;overflow:auto}button,select{background:#283522;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:10px}button.active{border-color:var(--amber);color:var(--amber)}main{padding:10px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:12px;margin-bottom:10px}h2{font-size:16px;color:var(--amber);margin:0 0 10px}.page{display:none}.page.active{display:block}#map{height:48vh;min-height:290px;border:1px solid var(--line);border-radius:6px}.row{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.row button{flex:1}label{display:block;color:var(--muted);font-size:13px;margin:8px 0 4px}input,select{width:100%;margin:4px 0 10px;background:#0e140d}input{padding:10px;color:var(--text);border:1px solid var(--line)}.value{color:var(--amber);font-weight:bold}.notice{border-left:3px solid var(--amber);padding:8px 10px;background:#20291c;margin:8px 0;line-height:1.45}.danger{border-color:var(--red)}.legend{font-size:12px;color:var(--muted)}.entry{border-bottom:1px solid var(--line);padding:8px 0}
+</style></head><body>
+<header><h1>STALKER: КАМЧАТКА</h1><small>ПДА • СИСТЕМА МОНИТОРИНГА • версия 0.2</small></header>
+<nav><button class="active" data-page="mapPage">Карта</button><button data-page="eventPage">Событие</button><button data-page="chemPage">Хим. тревога</button><button data-page="radPage">Радиация</button><button data-page="logPage">Журнал</button></nav>
 <main>
-<section id="mapPage" class="page active">
-<div class="panel">
-<h2>Карта территории</h2>
-<div class="hint">Нажми на карту, чтобы поставить точку A и точку B. При следующем нажатии после двух точек начнёшь новую пару. Метки можно перетаскивать.</div>
-<p>Расстояние: <span class="value" id="distance">—</span></p>
-<div id="map"></div>
-<p class="hint">© OpenStreetMap contributors. Для загрузки карты требуется интернет.</p>
-</div>
-</section>
-<section id="chemPage" class="page">
-<div class="panel"><h2>Химическая тревога</h2>
-<p>Учебный раздел: проверяй официальные оповещения, используй только достоверные измерения и выполняй инструкции экстренных служб.</p>
-<ul><li>Следуй указаниям официального оповещения и местных служб.</li><li>Не трогай неизвестные жидкости, порошки и предметы.</li><li>Не пытайся самостоятельно исследовать подозрительную зону.</li></ul>
-<p class="hint">Приложение не моделирует распространение опасных веществ и не рассчитывает зоны поражения.</p>
-</div></section>
-<section id="radPage" class="page">
-<div class="panel"><h2>Радиация — учебный расчёт</h2>
-<label for="rate">Измеренная мощность дозы (мкЗв/ч)</label><input id="rate" type="number" min="0" step="0.01" value="0.1">
-<label for="hours">Время пребывания (ч)</label><input id="hours" type="number" min="0" step="0.1" value="1">
-<button id="calc">Рассчитать</button>
-<p>Накопленная внешняя доза: <span class="value" id="dose">0.10 мкЗв</span></p>
-<p class="hint">Упрощённая оценка: измеренная мощность дозы × время при условии постоянного показания. Это не прогноз выпадений или последствий аварии. При тревоге следуй официальным инструкциям.</p>
-</div></section>
-<section id="logPage" class="page">
-<div class="panel"><h2>Журнал ПДА</h2><p id="log">Система запущена. Учебный режим активен.</p><button id="logPoint">Записать расстояние</button></div>
-</section>
+<section id="mapPage" class="page active"><div class="panel"><h2>Карта Камчатки</h2><p class="hint">Выбери режим, затем коснись карты. Точки можно перемещать перетаскиванием.</p><div class="row"><button id="incidentMode" class="active">Место события</button><button id="userMode">Моё положение</button></div><div id="map"></div><p>Место события: <span class="value" id="incidentCoord">не выбрано</span></p><p>Моё положение: <span class="value" id="userCoord">не выбрано</span></p><p>Расстояние между точками: <span class="value" id="distance">—</span></p><p class="legend">КРАСНЫЙ — событие • ГОЛУБОЙ — ваше положение. Карта требует интернет. © OpenStreetMap contributors.</p></div></section>
+<section id="eventPage" class="page"><div class="panel"><h2>Регистрация происшествия</h2><label for="eventType">Тип события</label><select id="eventType"><option>Химическая авария — неизвестное вещество</option><option>Утечка аммиака</option><option>Утечка хлора</option><option>Пожар / задымление</option><option>Радиационная тревога</option><option>Природная опасность</option><option>Другое происшествие</option></select><label for="eventNote">Примечание</label><input id="eventNote" maxlength="160" placeholder="Например: сообщение экстренной службы"><button id="saveEvent">Сохранить событие в журнал</button><div class="notice">Указывай только проверенную информацию. Приложение не оценивает токсичность неизвестного выброса, не рассчитывает траекторию облака, зоны поражения или потери.</div></div></section>
+<section id="chemPage" class="page"><div class="panel"><h2>Химическая тревога</h2><p>При официальном сообщении об аварии:</p><ul><li>Немедленно следуй указаниям экстренных служб и официальных каналов оповещения.</li><li>Не приближайся к месту происшествия и не трогай неизвестные вещества.</li><li>Если находишься в помещении, закрой окна и двери, отключи приточную вентиляцию, если это безопасно и рекомендовано местными службами.</li><li>Если требуется эвакуация, используй маршрут и инструкции, опубликованные властями.</li><li>При симптомах воздействия обратись за экстренной медицинской помощью и сообщи диспетчеру о возможном химическом инциденте.</li></ul><div class="notice danger">Не полагайся на направление ветра или расчёты приложения для выбора маршрута. Следуй официальным инструкциям.</div><p class="hint">Раздел предназначен для общей подготовки и не заменяет оповещение, приборный контроль или указания специалистов.</p></div></section>
+<section id="radPage" class="page"><div class="panel"><h2>Радиация — расчёт по измерению</h2><label for="rate">Измеренная мощность дозы (мкЗв/ч)</label><input id="rate" type="number" min="0" step="0.01" value="0.10"><label for="hours">Время пребывания (ч)</label><input id="hours" type="number" min="0" step="0.1" value="1"><button id="calc">Рассчитать условную дозу</button><p>Оценка внешней дозы: <span class="value" id="dose">0.10 мкЗв</span></p><div class="notice">Формула: показание прибора × время. Предполагается, что показание оставалось постоянным. Это не прогноз радиоактивного загрязнения, выпадений или последствий аварии. При тревоге выполняй официальные рекомендации.</div></div></section>
+<section id="logPage" class="page"><div class="panel"><h2>Журнал ПДА</h2><div id="log">Система запущена. Записей пока нет.</div><button id="clearLog">Очистить журнал</button></div></section>
 </main>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-const buttons=document.querySelectorAll('nav button');
-buttons.forEach(b=>b.onclick=()=>{
-  buttons.forEach(x=>x.classList.remove('active'));b.classList.add('active');
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-  document.getElementById(b.dataset.page).classList.add('active');
-  if(window.map)setTimeout(()=>map.invalidateSize(),100);
-});
-const map=L.map('map').setView([55.5,160],5);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-  maxZoom:19,attribution:'&copy; OpenStreetMap contributors'
-}).addTo(map);
-let points=[],line=null;
-function updateDistance(){
-  if(points.length===2){
-    const km=map.distance(points[0].getLatLng(),points[1].getLatLng())/1000;
-    document.getElementById('distance').textContent=km.toFixed(2)+' км';
-    if(line)map.removeLayer(line);
-    line=L.polyline(points.map(m=>m.getLatLng()),{color:'#d4b36b'}).addTo(map);
-  }else document.getElementById('distance').textContent='—';
-}
-map.on('click',e=>{
-  if(points.length===2){points.forEach(m=>map.removeLayer(m));points=[];if(line)map.removeLayer(line);line=null;}
-  const marker=L.marker(e.latlng,{draggable:true}).addTo(map);
-  marker.on('drag',updateDistance);marker.on('dragend',updateDistance);
-  points.push(marker);updateDistance();
-});
-document.getElementById('calc').onclick=()=>{
-  const rate=Math.max(0,Number(document.getElementById('rate').value)||0);
-  const hours=Math.max(0,Number(document.getElementById('hours').value)||0);
-  document.getElementById('dose').textContent=(rate*hours).toFixed(2)+' мкЗв';
-};
-document.getElementById('logPoint').onclick=()=>{
-  document.getElementById('log').textContent='Текущее расстояние: '+document.getElementById('distance').textContent+' • учебная запись';
-};
-</script>
-</body>
-</html>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+const $=id=>document.getElementById(id);let logItems=[],mode='incident',incident=null,user=null,incidentMarker=null,userMarker=null,line=null;
+const map=L.map('map').setView([55.5,160],5);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+function coord(p){return p?p.lat.toFixed(5)+', '+p.lng.toFixed(5):'не выбрано'}
+function refresh(){ $('incidentCoord').textContent=coord(incident);$('userCoord').textContent=coord(user);if(incident&&user){$('distance').textContent=(map.distance(incident,user)/1000).toFixed(2)+' км';if(line)map.removeLayer(line);line=L.polyline([incident,user],{color:'#d9b66d',dashArray:'6 6'}).addTo(map)}else{$('distance').textContent='—';if(line){map.removeLayer(line);line=null}}}
+function setPoint(p){if(mode==='incident'){incident=p;if(incidentMarker)map.removeLayer(incidentMarker);incidentMarker=L.marker(p,{draggable:true}).addTo(map).bindPopup('Место события');incidentMarker.on('dragend',e=>{incident=e.target.getLatLng();refresh()})}else{user=p;if(userMarker)map.removeLayer(userMarker);userMarker=L.marker(p,{draggable:true}).addTo(map).bindPopup('Ваше положение');userMarker.on('dragend',e=>{user=e.target.getLatLng();refresh()})}refresh()}
+map.on('click',e=>setPoint(e.latlng));
+$('incidentMode').onclick=()=>{mode='incident';$('incidentMode').classList.add('active');$('userMode').classList.remove('active')};$('userMode').onclick=()=>{mode='user';$('userMode').classList.add('active');$('incidentMode').classList.remove('active')};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$(b.dataset.page).classList.add('active');setTimeout(()=>map.invalidateSize(),80)});
+function addLog(t){logItems.unshift(new Date().toLocaleString('ru-RU')+' — '+t);$('log').innerHTML=logItems.map(x=>'<div class="entry">'+x.replaceAll('<','&lt;')+'</div>').join('')}
+$('saveEvent').onclick=()=>{let type=$('eventType').value,note=$('eventNote').value.trim();addLog('Событие: '+type+'. '+(note||'Без примечания')+'. Координаты: '+coord(incident));$('eventNote').value=''};
+$('calc').onclick=()=>{let r=Math.max(0,Number($('rate').value)||0),h=Math.max(0,Number($('hours').value)||0),d=r*h;$('dose').textContent=d.toFixed(2)+' мкЗв';addLog('Расчёт по измерению: '+r+' мкЗв/ч × '+h+' ч = '+d.toFixed(2)+' мкЗв')};
+$('clearLog').onclick=()=>{logItems=[];$('log').textContent='Журнал очищен.'};
+</script></body></html>
