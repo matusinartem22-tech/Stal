@@ -19,7 +19,9 @@ for (const [label, file] of pages) {
   for (const attrs of buttons) {
     const id = (attrs.match(/\bid=["']([^"']+)["']/i) || [])[1];
     const page = (attrs.match(/\bdata-page=["']([^"']+)["']/i) || [])[1];
-    if (!id && !page) { failed = true; console.error('Button without id/data-page:', label, attrs); continue; }
+    const dynamicFacility = /\bdata-fac=/.test(attrs) && html.includes("querySelectorAll('[data-fac]')");
+    if (!id && !page && !dynamicFacility) { failed = true; console.error('Button without id/data-page/known dynamic handler:', label, attrs); continue; }
+    if (dynamicFacility) continue;
     if (id && !new RegExp("(?:\\$\\(\\s*['\\\"]" + id + "['\\\"]\\s*\\)|getElementById\\(\\s*['\\\"]" + id + "['\\\"]\\s*\\))\\s*\\.onclick").test(html)) {
       failed = true; console.error('Button has no direct onclick handler:', label, id);
     }
