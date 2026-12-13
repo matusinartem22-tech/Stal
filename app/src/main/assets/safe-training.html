@@ -20,6 +20,7 @@ button{cursor:pointer;color:var(--amber);font-weight:700;margin-top:8px}button:h
 .notice{border-left:3px solid var(--amber);padding:9px;background:#282719;font-size:12px;line-height:1.5}
 #readout{line-height:1.55}.leaflet-container{background:#202820}
 @media(max-width:760px){main{grid-template-columns:1fr}#map{min-height:55vh;grid-row:1}aside{border-right:0}}
+.dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{background:#0d130e;border:1px solid var(--line);padding:9px}.metric b{display:block;color:var(--amber);font-size:20px}.facility{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:8px 0}.facility button{width:auto;min-width:88px;margin:0}.route-note{font-size:12px;color:var(--muted);line-height:1.4}.small-status{font-size:12px;color:var(--muted);line-height:1.4;margin-top:6px}
 </style></head>
 <body>
 <header><h1>STALKER: КАМЧАТКА // УЧЕБНЫЙ ЦЕНТР ЧС</h1><p>Тактический интерфейс · карта происшествий · учебные инструкции</p></header>
@@ -27,7 +28,7 @@ button{cursor:pointer;color:var(--amber);font-weight:700;margin-top:8px}button:h
 <aside>
 <section><h2>01 / Сценарий</h2>
 <label for="kind">Тип учебного происшествия</label>
-<select id="kind"><option value="chem">Химическая авария на предприятии</option><option value="rad">Радиационная авария</option><option value="fire">Пожар / задымление</option><option value="industrial">Промышленная авария</option></select>
+<select id="kind"><option value="chem">Химическая авария на предприятии</option><option value="rad">Радиационная авария</option><option value="fire">Пожар / задымление</option><option value="industrial">Промышленная авария</option><option value="earthquake">Землетрясение</option><option value="flood">Наводнение / цунами</option></select>
 <label for="subtype">Категория объекта / сигнал</label>
 <select id="subtype"><option>Аварийный выброс — вещество не установлено</option><option>Аммиак — учебное оповещение</option><option>Хлор — учебное оповещение</option><option>Радиационная тревога — требуется проверка измерений</option><option>Пожар — задымление</option></select>
 <div class="small">Выбор категории меняет только учебную памятку. Распространение вещества и прогноз поражения не рассчитываются.</div>
@@ -36,10 +37,18 @@ button{cursor:pointer;color:var(--amber);font-weight:700;margin-top:8px}button:h
 <p class="small">Нажми на карту, чтобы поставить точку происшествия. Вторым нажатием можно поставить своё условное местоположение. Маркеры можно перетаскивать.</p>
 <button id="incidentBtn">Режим: точка происшествия</button><button id="userBtn">Режим: моё местоположение</button>
 <button id="geoBtn">Определить меня по GPS</button>
+<label for="baseLayer">Подложка карты</label><select id="baseLayer"><option value="osm">OpenStreetMap</option><option value="sat">Спутник Esri</option><option value="topo">Топографическая</option></select>
+<label for="zoneRadius">Радиус учебной визуализации: <span id="radiusValue">300</span> м</label><input id="zoneRadius" type="range" min="100" max="1500" step="50" value="300">
+<button id="loadOsmBtn">Загрузить объекты рядом с событием</button><div id="osmStatus" class="small-status">Данные объектов загружаются по запросу; требуется интернет.</div>
 <div id="readout" class="small">Точка происшествия: не выбрана<br>Моё местоположение: не выбрано<br>Расстояние: —</div>
 </section>
 <section><h2>03 / Учебные действия</h2><div id="advice" class="small"></div></section>
-<section><h2>04 / Дозиметр</h2>
+<section><h2>04 / Штаб и ближайшая помощь</h2>
+<div class="dashboard"><div class="metric"><b id="metricObjects">0</b><span class="small">Объектов OSM</span></div><div class="metric"><b id="metricFacilities">0</b><span class="small">Объектов помощи</span></div><div class="metric"><b id="metricDistance">—</b><span class="small">До вашей точки</span></div><div class="metric"><b id="metricGps">—</b><span class="small">GPS-точность</span></div></div>
+<h3 style="color:var(--amber);font-size:13px;margin:14px 0 4px">Ближайшие медпункты, пожарные службы и укрытия</h3><div id="facilityList" class="small">Сначала загрузите объекты OSM.</div>
+<button id="saveScenarioBtn">Сохранить сценарий на устройстве</button><button id="restoreScenarioBtn">Восстановить сценарий</button><button id="exportScenarioBtn">Экспорт сценария JSON</button>
+<p class="notice">Линия до объекта — только прямое направление, не маршрут по дорогам. Учебные окружности не являются зонами поражения или безопасными зонами.</p></section>
+<section><h2>05 / Дозиметр</h2>
 <label for="rate">Измеренная мощность дозы (мкЗв/ч)</label><input id="rate" type="number" min="0" step="0.01" value="0">
 <label for="hours">Время (ч)</label><input id="hours" type="number" min="0" step="0.1" value="1">
 <button id="doseBtn">Рассчитать условную дозу</button><p id="doseOut" class="status">Результат: 0 мкЗв</p>
@@ -51,15 +60,22 @@ button{cursor:pointer;color:var(--amber);font-weight:700;margin-top:8px}button:h
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+const $=id=>document.getElementById(id);
 const map=L.map('map').setView([55.5,160],5);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+const baseLayers={
+ osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}),
+ sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri'}),
+ topo:L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'Map data: &copy; OpenStreetMap contributors | &copy; OpenTopoMap'})
+};
+let activeBase=baseLayers.osm;activeBase.addTo(map);
+$('baseLayer').onchange=()=>{map.removeLayer(activeBase);activeBase=baseLayers[$('baseLayer').value]||baseLayers.osm;activeBase.addTo(map)};
 let mode='incident',incident=null,user=null,line=null;
 const incidentIcon=L.divIcon({className:'',html:'<div style="background:#d65b43;border:2px solid #ffe0a0;border-radius:50%;width:18px;height:18px;box-shadow:0 0 12px #d65b43"></div>',iconSize:[18,18],iconAnchor:[9,9]});
 const userIcon=L.divIcon({className:'',html:'<div style="background:#6ea9d8;border:2px solid white;border-radius:50%;width:16px;height:16px"></div>',iconSize:[16,16],iconAnchor:[8,8]});
 function update(){
  let a=incident?incident.getLatLng():null,b=user?user.getLatLng():null,dist=a&&b?map.distance(a,b):null;
  document.getElementById('readout').innerHTML='Точка происшествия: '+(a?a.lat.toFixed(5)+', '+a.lng.toFixed(5):'не выбрана')+'<br>Моё местоположение: '+(b?b.lat.toFixed(5)+', '+b.lng.toFixed(5):'не выбрано')+'<br>Расстояние по прямой: '+(dist?(dist/1000).toFixed(2)+' км':'—');
- if(line)map.removeLayer(line);if(a&&b)line=L.polyline([a,b],{color:'#e3b65b',dashArray:'6 7'}).addTo(map);
+ if(line)map.removeLayer(line);if(a&&b)line=L.polyline([a,b],{color:'#e3b65b',dashArray:'6 7'}).addTo(map);updateDashboard();updateFacilities();updateIllustrativeZone();
 }
 function markerAt(ll,type){
  let m=L.marker(ll,{draggable:true,icon:type==='incident'?incidentIcon:userIcon}).addTo(map);
@@ -68,15 +84,33 @@ function markerAt(ll,type){
 map.on('click',e=>{if(mode==='incident'){if(incident)map.removeLayer(incident);incident=markerAt(e.latlng,'incident')}else{if(user)map.removeLayer(user);user=markerAt(e.latlng,'user')}update()});
 document.getElementById('incidentBtn').onclick=()=>{mode='incident';document.getElementById('incidentBtn').textContent='Режим: точка происшествия';document.getElementById('userBtn').textContent='Режим: моё местоположение'};
 document.getElementById('userBtn').onclick=()=>{mode='user';document.getElementById('userBtn').textContent='Режим: моё местоположение';document.getElementById('incidentBtn').textContent='Режим: точка происшествия'};
-document.getElementById('geoBtn').onclick=()=>{if(!navigator.geolocation){alert('Геолокация недоступна в этом браузере');return}navigator.geolocation.getCurrentPosition(p=>{if(user)map.removeLayer(user);user=markerAt([p.coords.latitude,p.coords.longitude],'user');map.setView([p.coords.latitude,p.coords.longitude],12);update()},()=>alert('Не удалось получить координаты. Можно отметить точку вручную.'),{enableHighAccuracy:true,timeout:10000})};
+document.getElementById('geoBtn').onclick=()=>{if(!navigator.geolocation){alert('Геолокация недоступна в этом браузере');return}navigator.geolocation.getCurrentPosition(p=>{if(user)map.removeLayer(user);user=markerAt([p.coords.latitude,p.coords.longitude],'user');gpsAccuracy=p.coords.accuracy;map.setView([p.coords.latitude,p.coords.longitude],12);update()},()=>alert('Не удалось получить координаты. Можно отметить точку вручную.'),{enableHighAccuracy:true,timeout:10000})};
+let osmLayer=L.layerGroup().addTo(map),osmData=[],facilityLine=null,illustrativeCircles=[],gpsAccuracy=null;
+const osmColors={school:'#e3b65b',house:'#79a9c5',medical:'#c47bd1',fire:'#e8754f',shelter:'#72c6a1',other:'#7d8a70'};
+const osmNames={school:'Школы и детсады',house:'Жилые здания',medical:'Медицина',fire:'Пожарные службы',shelter:'Укрытия',other:'Другие здания'};
+function safeText(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function osmCategory(t){const a=t.amenity||'',b=t.building||'';if(['hospital','clinic','doctors','health_centre'].includes(a))return'medical';if(a==='fire_station')return'fire';if(['shelter','assembly_point'].includes(a))return'shelter';if(['school','kindergarten','college','university'].includes(a))return'school';if(['house','residential','apartments','detached','semidetached_house','dormitory'].includes(b))return'house';return b?'other':null}
+function updateDashboard(){const d=user&&incident?map.distance(user.getLatLng(),incident.getLatLng()):null;const set=(id,v)=>{const e=$(id);if(e)e.textContent=v};set('metricObjects',osmData.length);set('metricFacilities',osmData.filter(x=>['medical','fire','shelter'].includes(x.cat)).length);set('metricDistance',d===null?'—':(d>999?(d/1000).toFixed(1)+' км':Math.round(d)+' м'));set('metricGps',gpsAccuracy?Math.round(gpsAccuracy)+' м':'не задана')}
+function centerOf(x){if(x.points.length>1){let lat=0,lng=0;x.points.forEach(p=>{lat+=p[0];lng+=p[1]});return L.latLng(lat/x.points.length,lng/x.points.length)}return L.latLng(x.points[0][0],x.points[0][1])}
+function facilityList(){const from=user?user.getLatLng():(incident?incident.getLatLng():null);return osmData.filter(x=>['medical','fire','shelter'].includes(x.cat)).map(x=>({...x,center:centerOf(x),distance:from?map.distance(from,centerOf(x)):Infinity})).sort((a,b)=>a.distance-b.distance).slice(0,8)}
+function updateFacilities(){const box=$('facilityList');if(!box)return;const list=facilityList();if(!osmData.length){box.textContent='Сначала загрузите объекты OSM.';return}if(!list.length){box.textContent='В загруженных данных не найдены объекты помощи.';return}box.innerHTML=list.map((x,i)=>'<div class="facility"><span><b>'+safeText(x.name||osmNames[x.cat])+'</b><br><span class="small">'+osmNames[x.cat]+' · '+(Number.isFinite(x.distance)?Math.round(x.distance)+' м':'расстояние не задано')+'</span></span><button data-fac="'+i+'">Показать</button></div>').join('');box.querySelectorAll('[data-fac]').forEach(b=>b.onclick=()=>{const f=list[Number(b.dataset.fac)];if(facilityLine)map.removeLayer(facilityLine);const start=user?user.getLatLng():incident.getLatLng();facilityLine=L.polyline([start,f.center],{color:'#e3b65b',weight:3,dashArray:'5 7'}).addTo(map);map.fitBounds(L.latLngBounds([start,f.center]),{padding:[25,25]});box.insertAdjacentHTML('beforeend','<p class="route-note">Показана прямая линия до объекта. Это не проверенный маршрут и не подтверждение доступности объекта.</p>')})}
+function updateIllustrativeZone(){illustrativeCircles.forEach(c=>map.removeLayer(c));illustrativeCircles=[];if(!incident)return;const r=Number($('zoneRadius').value)||300;[.35,.68,1].forEach((k,i)=>illustrativeCircles.push(L.circle(incident.getLatLng(),{radius:r*k,color:['#e3b65b','#d98a50','#c66c55'][i],weight:1,dashArray:'5 5',fillOpacity:.025}).addTo(map)));$('radiusValue').textContent=r}
+$('zoneRadius').oninput=updateIllustrativeZone;
+async function loadOsm(){if(!incident){$('osmStatus').textContent='Сначала отметьте точку происшествия.';return}const p=incident.getLatLng(),radius=Number($('zoneRadius').value)+500,key=p.lat.toFixed(4)+','+p.lng.toFixed(4)+','+radius;$('osmStatus').textContent='Запрашиваем данные OpenStreetMap…';let data=null;try{const cached=JSON.parse(localStorage.getItem('stalOsm:'+key)||'null');if(cached&&Date.now()-cached.time<86400000)data=cached.data}catch(e){}if(!data){const around='(around:'+radius+','+p.lat+','+p.lng+')';const q='[out:json][timeout:25];(way["building"]'+around+';way["amenity"~"^(school|kindergarten|hospital|clinic|doctors|fire_station|shelter|assembly_point)$"]'+around+';node["amenity"~"^(school|kindergarten|hospital|clinic|doctors|fire_station|shelter|assembly_point)$"]'+around+';);out center geom tags;';const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];for(const url of endpoints){try{const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});if(!res.ok)continue;data=await res.json();break}catch(e){}}if(!data){$('osmStatus').textContent='Серверы OSM недоступны. Попробуйте позже; ручная отметка точек остаётся доступной.';return}try{localStorage.setItem('stalOsm:'+key,JSON.stringify({time:Date.now(),data}))}catch(e){}}osmLayer.clearLayers();osmData=[];const seen=new Set();for(const el of(data.elements||[])){const id=el.type+el.id;if(seen.has(id))continue;seen.add(id);const tags=el.tags||{},cat=osmCategory(tags);if(!cat)continue;let pts=[];if(el.type==='node')pts=[[el.lat,el.lon]];else if(Array.isArray(el.geometry))pts=el.geometry.map(g=>[g.lat,g.lon]);else if(el.center)pts=[[el.center.lat,el.center.lon]];if(!pts.length)continue;const st={color:osmColors[cat],fillColor:osmColors[cat],weight:1,fillOpacity:.28};const layer=pts.length>2?L.polygon(pts,st):L.circleMarker(pts[0],{...st,radius:6});layer.bindTooltip(safeText(tags.name||osmNames[cat]));layer.addTo(osmLayer);osmData.push({cat,name:tags.name||'',points:pts,layer})}const counts=osmData.reduce((o,x)=>(o[x.cat]=(o[x.cat]||0)+1,o),{});$('osmStatus').textContent='Загружено объектов: '+osmData.length+'. '+Object.entries(counts).map(([k,v])=>osmNames[k]+': '+v).join(' · ');updateDashboard();updateFacilities()}
+$('loadOsmBtn').onclick=loadOsm;
 const advice={
 chem:'Химическая тревога: зайди в помещение, закрой окна и двери, отключи приточную вентиляцию, если это безопасно. Следи за официальными сообщениями. Не выходи проверять место аварии.',
 rad:'Радиационная тревога: укройся в капитальном здании, отойди от окон, следи за официальными указаниями. Не принимай препараты йода без распоряжения органов здравоохранения.',
 fire:'Пожар / дым: уходи от дыма и огня, используй безопасный выход, не пользуйся лифтом. Позвони 112, если есть непосредственная опасность.',
-industrial:'Промышленная авария: не приближайся к объекту, не трогай неизвестные вещества и предметы. Выполняй указания экстренных служб.'
+industrial:'Промышленная авария: не приближайся к объекту, не трогай неизвестные вещества и предметы. Выполняй указания экстренных служб.',
+earthquake:'Землетрясение: во время толчков укройся от падающих предметов, держись подальше от окон; после толчков следуй официальным указаниям и не возвращайся в повреждённые здания.',
+flood:'Наводнение / цунами: при официальном предупреждении следуй указаниям служб и направляйся по обозначенному ими маршруту на безопасную высоту; не пересекай затопленные участки.'
 };
 function showAdvice(){document.getElementById('advice').textContent=advice[document.getElementById('kind').value]}
 document.getElementById('kind').onchange=showAdvice;showAdvice();
+$('saveScenarioBtn').onclick=()=>{if(!incident){$('osmStatus').textContent='Сначала отметьте происшествие.';return}const a=incident.getLatLng(),u=user&&user.getLatLng();const x={savedAt:new Date().toISOString(),kind:$('kind').value,subtype:$('subtype').value,incident:{lat:a.lat,lng:a.lng},user:u?{lat:u.lat,lng:u.lng}:null,zoneRadius:$('zoneRadius').value,osmData:osmData.map(o=>({cat:o.cat,name:o.name,points:o.points}))};try{localStorage.setItem('stalTrainingScenario',JSON.stringify(x));$('osmStatus').textContent='Сценарий сохранён на устройстве.'}catch(e){$('osmStatus').textContent='Не удалось сохранить сценарий.'}};
+$('restoreScenarioBtn').onclick=()=>{try{const x=JSON.parse(localStorage.getItem('stalTrainingScenario')||'null');if(!x)throw Error();$('kind').value=x.kind||'chem';$('subtype').value=x.subtype||$('subtype').value;$('zoneRadius').value=x.zoneRadius||300;if(incident)map.removeLayer(incident);incident=markerAt([x.incident.lat,x.incident.lng],'incident');if(user)map.removeLayer(user);user=x.user?markerAt([x.user.lat,x.user.lng],'user'):null;if(Array.isArray(x.osmData)){osmLayer.clearLayers();osmData=[];x.osmData.forEach(o=>{if(!Array.isArray(o.points)||!o.points.length)return;const st={color:osmColors[o.cat]||osmColors.other,fillColor:osmColors[o.cat]||osmColors.other,weight:1,fillOpacity:.28};const layer=o.points.length>2?L.polygon(o.points,st):L.circleMarker(o.points[0],{...st,radius:6});layer.bindTooltip(safeText(o.name||osmNames[o.cat]||'Объект'));layer.addTo(osmLayer);osmData.push({...o,layer})})}map.setView(incident.getLatLng(),14);update();$('osmStatus').textContent='Сценарий восстановлен. Подложка карты требует интернет.'}catch(e){$('osmStatus').textContent='Сохранённый сценарий не найден или повреждён.'}};
+$('exportScenarioBtn').onclick=()=>{if(!incident)return;const a=incident.getLatLng(),u=user&&user.getLatLng();const x={createdAt:new Date().toISOString(),scenario:$('kind').value,subtype:$('subtype').value,incident:{lat:a.lat,lng:a.lng},user:u?{lat:u.lat,lng:u.lng}:null,objects:osmData.reduce((o,b)=>(o[b.cat]=(o[b.cat]||0)+1,o),{}),notice:'Учебные данные. Прямые линии и окружности не являются реальными маршрутами или зонами опасности.'};const blob=new Blob([JSON.stringify(x,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),aTag=document.createElement('a');aTag.href=url;aTag.download='stalker-training-scenario.json';aTag.click();URL.revokeObjectURL(url)};
 document.getElementById('doseBtn').onclick=()=>{let r=Math.max(0,Number(document.getElementById('rate').value)||0),h=Math.max(0,Number(document.getElementById('hours').value)||0);document.getElementById('doseOut').textContent='Условная накопленная доза: '+(r*h).toFixed(2)+' мкЗв'};
 document.getElementById('subtype').onchange=e=>{let v=e.target.value;if(v.includes('Аммиак')||v.includes('Хлор'))document.getElementById('kind').value='chem';else if(v.includes('Радиационная'))document.getElementById('kind').value='rad';showAdvice()};
 </script></body></html>
