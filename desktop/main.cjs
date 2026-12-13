@@ -7,6 +7,7 @@ function createWindow() {
     : path.resolve(__dirname, '../app/src/main/assets');
 
   const win = new BrowserWindow({
+    title: 'STALKER: Камчатка — ПДА',
     width: 1440,
     height: 940,
     minWidth: 900,
