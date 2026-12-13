@@ -6,6 +6,7 @@
 
 - **В браузере:** открой [index.html](index.html) в корне репозитория.
 - **Android:** открой проект в Android Studio или запусти workflow **Build Android APK** во вкладке Actions.
+- **Windows:** открой workflow **Build Windows EXE** во вкладке Actions; скачай артефакт `STALKER-Kamchatka-Windows-EXE` и запусти portable `.exe`.
 
 ## Памятка пользователя
 
@@ -30,7 +31,9 @@
 - `docs/ARCHITECTURE.md` — архитектура и инструкция расширения.
 - `docs/SAFETY.md` — ограничения безопасного использования.
 - `docs/USER_GUIDE.md` — памятка пользователя по всем разделам приложения.
+- `desktop/` — оболочка Electron для Windows.
 - `.github/workflows/android.yml` — облачная сборка APK.
+- `.github/workflows/windows-exe.yml` — облачная сборка portable EXE для Windows.
 
 ## Безопасность
 

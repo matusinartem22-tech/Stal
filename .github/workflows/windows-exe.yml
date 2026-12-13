@@ -1,0 +1,38 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'app/src/main/assets/**'
+      - 'scripts/check-html.js'
+      - '.github/workflows/windows-exe.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install
+      - name: Check JavaScript and button wiring
+        working-directory: desktop
+        run: npm run check
+      - name: Build portable Windows EXE
+        working-directory: desktop
+        run: npm run dist:win
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: STALKER-Kamchatka-Windows-EXE
+          path: desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 14

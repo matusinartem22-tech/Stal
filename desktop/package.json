@@ -1,0 +1,44 @@
+{
+  "name": "stalker-kamchatka-desktop",
+  "version": "0.5.0",
+  "description": "STALKER: Камчатка — учебный ПДА",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "check": "node ../scripts/check-html.js",
+    "dist:win": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "ru.stalker.kamchatka.desktop",
+    "productName": "STALKER Kamchatka",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../app/src/main/assets",
+        "to": "app-assets"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "STALKER-Kamchatka-${version}-portable.${ext}"
+    }
+  }
+}
