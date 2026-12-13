@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build training app Android APK
 
 on:
   workflow_dispatch:
@@ -32,7 +32,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: STALKER-Kamchatka-debug-apk
+          name: Training-Emergency-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

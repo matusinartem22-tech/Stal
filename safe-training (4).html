@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Учебный тренажёр ЧС — памятка</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:dark;--bg:#101510;--panel:#1b241b;--line:#526044;--amber:#e3b65b;--muted:#a9b29a;--green:#a6c17b;--red:#d65b43}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#e8e7d8;font:15px system-ui, sans-serif}
+header{padding:16px;background:#20291e;border-bottom:1px solid var(--line)}h1{margin:0;color:var(--amber);font-size:20px;letter-spacing:1px}header p{margin:5px 0 0;color:var(--muted);font-size:12px}
+main{display:grid;grid-template-columns:minmax(260px,360px) 1fr;min-height:calc(100vh - 76px)}
+aside{padding:14px;background:var(--panel);border-right:1px solid var(--line);overflow:auto}
+section{border:1px solid var(--line);padding:12px;margin-bottom:12px;background:#151c15}
+h2{font-size:14px;color:var(--amber);margin:0 0 10px;text-transform:uppercase;letter-spacing:.8px}
+label{display:block;color:var(--muted);font-size:12px;margin:9px 0 4px}
+select,input,button{width:100%;padding:10px;background:#0d130e;color:#eee;border:1px solid var(--line);border-radius:3px}
+input[type=range]{padding:0}
+button{cursor:pointer;color:var(--amber);font-weight:700;margin-top:8px}button:hover{background:#293322}
+#map{height:100%;min-height:520px;background:#222}
+.status{color:var(--green);font-weight:700}.small{font-size:12px;color:var(--muted);line-height:1.45}
+.notice{border-left:3px solid var(--amber);padding:9px;background:#282719;font-size:12px;line-height:1.5}
+#readout{line-height:1.55}.leaflet-container{background:#202820}
+.bm{position:relative;width:0;height:0}
+.bm-in{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;white-space:nowrap}
+.bm-ico{font-size:24px;line-height:1;filter:drop-shadow(0 1px 2px #000)}
+.bm-label{font:700 11px system-ui,sans-serif;background:#1b241bee;color:#e8e7d8;border:1px solid #526044;border-radius:3px;padding:1px 5px;margin-top:1px}
+.in-zone .bm-label{background:#a33a2a;color:#fff;border-color:#ffb3a3}
+.in-zone .bm-ico{filter:drop-shadow(0 0 6px #ff5a40)}
+.inc-dot{width:18px;height:18px;border-radius:50%;background:#d65b43;border:2px solid #ffe0a0;box-shadow:0 0 12px #d65b43;transform:translate(-50%,-50%)}
+.usr-dot{width:16px;height:16px;border-radius:50%;background:#6ea9d8;border:2px solid #fff;transform:translate(-50%,-50%)}
+#steps ol{margin:6px 0 0;padding-left:20px}#steps li{margin:5px 0}#steps h3{font-size:12px;color:var(--amber);margin:10px 0 2px;text-transform:uppercase}
+.zin{color:#ff9a86}.cnt{font-weight:700;color:#e8e7d8}.zout{color:var(--green)}
+@media(max-width:760px){main{grid-template-columns:1fr}#map{min-height:60vh;grid-row:1}aside{border-right:0}}
+</style></head>
+<body>
+<header><h1>УЧЕБНЫЙ ТРЕНАЖЁР ЧС</h1><p>Тактический интерфейс · карта происшествий · учебные инструкции</p></header>
+<main>
+<aside>
+<section><h2>01 / Сценарий</h2>
+<label for="kind">Тип учебного происшествия</label>
+<select id="kind"><option value="chem">Химическая авария на предприятии</option><option value="rad">Радиационная авария</option><option value="fire">Пожар / задымление</option><option value="industrial">Промышленная авария</option></select>
+<label for="subtype">Категория объекта / сигнал</label>
+<select id="subtype"><option>Аварийный выброс — вещество не установлено</option><option>Аммиак — учебное оповещение</option><option>Хлор — учебное оповещение</option><option>Радиационная тревога — требуется проверка измерений</option><option>Пожар — задымление</option></select>
+<div class="small">Выбор категории меняет только учебную памятку.</div>
+</section>
+
+<section><h2>02 / Происшествие на карте</h2>
+<p class="small">На карте две точки: красная — место происшествия, синяя — моё местоположение (обе можно перетаскивать, а нажатие на карту ставит ту, режим которой выбран кнопкой ниже), и все реальные здания вокруг происшествия из OpenStreetMap: школы и детсады — жёлтые, жилые дома — синие, прочие — серые. </p>
+<label for="wind">Ветер дует в сторону</label>
+<select id="wind"><option value="0">Север</option><option value="45">Северо-восток</option><option value="90" selected>Восток</option><option value="135">Юго-восток</option><option value="180">Юг</option><option value="225">Юго-запад</option><option value="270">Запад</option><option value="315">Северо-запад</option></select>
+<label for="radius">Максимальный радиус учебной зоны: <b id="radiusV">300</b> м</label>
+<input id="radius" type="range" min="100" max="600" step="50" value="300">
+<button id="runBtn">▶ Запустить сценарий</button>
+<button id="resetBtn">⟲ Сбросить</button>
+<button id="incidentBtn">Режим: точка происшествия</button><button id="userBtn">Режим: моё местоположение</button>
+<button id="geoBtn">Определить меня по GPS</button>
+<div id="bStatus" class="small">Здания: не загружены.</div>
+<div id="readout" class="small">Расстояние до происшествия: —</div>
+<p class="small">Зона на карте — условная схема: растёт и сдвигается по ветру. Это не прогноз и не расчёт реального распространения; реальные границы определяют специалисты.</p>
+</section>
+
+<section><h2>03 / Что делать дальше</h2><div id="steps" class="small"></div></section>
+
+<section><h2>04 / Дозиметр</h2>
+<label for="rate">Измеренная мощность дозы (мкЗв/ч)</label><input id="rate" type="number" min="0" step="0.01" value="0">
+<label for="hours">Время (ч)</label><input id="hours" type="number" min="0" step="0.1" value="1">
+<button id="doseBtn">Рассчитать условную дозу</button><p id="doseOut" class="status">Результат: 0 мкЗв</p>
+<p class="small">Упрощённая оценка: измеренное значение × время при условии постоянного показания. Не заменяет дозиметрический контроль и официальные указания.</p>
+</section>
+<div class="notice">При реальной аварии не приближайся к месту происшествия. Следуй сообщениям МЧС и местных властей, указаниям экстренных служб и официальным маршрутам эвакуации. Не используй эту карту для оценки безопасной зоны.</div>
+</aside>
+<div id="map" aria-label="Учебная карта Камчатки"></div>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const M=111320, DUR=14000;
+const base=L.latLng(53.0200,158.6500);                       // условный центр сценария (Петропавловск-Камчатский)
+const map=L.map('map').setView(base,16);
+map.attributionControl.setPrefix(false);                      // убирает флаг в подписи Leaflet
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+function offset(ll,e,n){return L.latLng(ll.lat+n/M,ll.lng+e/(M*Math.cos(ll.lat*Math.PI/180)))}
+function bIcon(emoji,name){return L.divIcon({className:'bm',iconSize:[0,0],html:'<div class="bm-in"><span class="bm-ico">'+emoji+'</span><span class="bm-label">'+name+'</span></div>'})}
+
+/* происшествие и «я» */
+let mode='incident';
+let incident=L.marker(offset(base,35,25),{icon:L.divIcon({className:'bm',iconSize:[0,0],html:'<div class="inc-dot"></div><div class="bm-in" style="transform:translate(-50%,8px)"><span class="bm-label">Происшествие</span></div>'}),draggable:true}).addTo(map);
+let user=null;
+function mkUserDefault(){mkUser(offset(incident.getLatLng(),-160,-110))}
+function readout(){
+ const a=incident.getLatLng();
+ $('readout').textContent='Расстояние до происшествия: '+(user?(map.distance(a,user.getLatLng())).toFixed(0)+' м':'— (отметь «моё местоположение»)');
+}
+incident.on('dragend',()=>{resetZone();readout();scheduleLoad()});
+function mkUser(ll){
+ if(user)map.removeLayer(user);
+ user=L.marker(ll,{icon:L.divIcon({className:'bm',iconSize:[0,0],html:'<div class="usr-dot"></div><div class="bm-in" style="transform:translate(-50%,8px)"><span class="bm-label" style="border-color:#6ea9d8">Моё местоположение</span></div>'}),draggable:true}).addTo(map);
+ user.on('drag',readout);user.on('dragend',()=>{if(zone)evaluate(zone.getLatLng(),zone.getRadius(),true)});readout();
+}
+map.on('click',e=>{
+ if(mode==='incident'){incident.setLatLng(e.latlng);resetZone();readout();scheduleLoad()}
+ else mkUser(e.latlng);
+});
+$('incidentBtn').onclick=()=>{mode='incident'};
+$('userBtn').onclick=()=>{mode='user'};
+$('geoBtn').onclick=()=>{if(!navigator.geolocation){alert('Геолокация недоступна в этом браузере');return}navigator.geolocation.getCurrentPosition(p=>{const ll=L.latLng(p.coords.latitude,p.coords.longitude);mkUser(ll);map.setView(ll,16)},()=>alert('Не удалось получить координаты. Можно отметить точку вручную.'),{enableHighAccuracy:true,timeout:10000})};
+
+/* реальные здания из OpenStreetMap */
+const canvas=L.canvas({padding:0.5});
+const bLayers=L.layerGroup().addTo(map);
+const COL={school:'#e3b65b',house:'#79a9c5',other:'#7d8a70'};
+const CATN={school:'Школы и детсады',house:'Жилые дома',other:'Прочие здания'};
+let bData=[],loadedKey='',loadTimer=null;
+const SCH=['school','kindergarten','college','university'];
+const HOU=['house','residential','apartments','detached','semidetached_house','terrace','dormitory','bungalow','hut','cabin'];
+function catOf(t){
+ if(SCH.includes(t.amenity)||SCH.includes(t.building))return 'school';
+ if(HOU.includes(t.building))return 'house';
+ return 'other';
+}
+function nearDist(c,b){
+ const k=Math.cos(c.lat*Math.PI/180)*M;let d=1e18;
+ for(const p of b.pts){const dx=(p[1]-c.lng)*k,dy=(p[0]-c.lat)*M,v=dx*dx+dy*dy;if(v<d)d=v}
+ return Math.sqrt(d);
+}
+async function loadBuildings(){
+ const a=incident.getLatLng(),R=Math.round(Number($('radius').value)*1.7+50);
+ const key=a.lat.toFixed(4)+','+a.lng.toFixed(4)+','+R;
+ if(key===loadedKey)return true;
+ $('bStatus').textContent='Загрузка зданий из OpenStreetMap…';
+ const around='(around:'+R+','+a.lat+','+a.lng+')';
+ const q='[out:json][timeout:25];(way["building"]'+around+';way["amenity"~"^(school|kindergarten|college|university)$"]'+around+';node["amenity"~"^(school|kindergarten|college|university)$"]'+around+';);out geom tags;';
+ let data=null;
+ for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+  try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});if(!r.ok)continue;data=await r.json();break}catch(e){}
+ }
+ if(!data){$('bStatus').textContent='Не удалось загрузить здания (нужен интернет). Сценарий работает только с двумя точками: вашим положением и происшествием.';return false}
+ bLayers.clearLayers();bData=[];
+ const seen=new Set();
+ for(const el of data.elements){
+  const id=el.type+el.id;if(seen.has(id))continue;seen.add(id);
+  const t=el.tags||{},c=catOf(t);let pts,cx,cy;
+  if(el.type==='way'&&el.geometry&&el.geometry.length>2){
+   pts=el.geometry.map(g=>[g.lat,g.lon]);
+   cx=pts.reduce((s,p)=>s+p[0],0)/pts.length;cy=pts.reduce((s,p)=>s+p[1],0)/pts.length;
+  }else if(el.type==='node'){pts=[[el.lat,el.lon]];cx=el.lat;cy=el.lon}else continue;
+  const st={renderer:canvas,interactive:false,weight:1,color:COL[c],fillColor:COL[c],fillOpacity:c==='other'?.25:.55};
+  const layer=pts.length>1?L.polygon(pts,st):L.circleMarker([cx,cy],Object.assign({radius:6},st));
+  layer.addTo(bLayers);
+  if(c==='school')L.marker([cx,cy],{icon:bIcon('🏫',t.name||'Школа'),interactive:false}).addTo(bLayers);
+  bData.push({cat:c,name:t.name||'',pts,zone:false,layer,style:st});
+ }
+ loadedKey=key;
+ const n={school:0,house:0,other:0};bData.forEach(b=>n[b.cat]++);
+ $('bStatus').textContent='Загружено зданий: школ и детсадов — '+n.school+', жилых домов — '+n.house+', прочих — '+n.other+'. © OpenStreetMap contributors';
+ return true;
+}
+function scheduleLoad(){clearTimeout(loadTimer);loadTimer=setTimeout(loadBuildings,700)}
+
+/* анимация зоны на карте */
+let zone=null,track=null,raf=null,t0=0,progress=0,running=false,lastKey='';
+$('radius').oninput=()=>{$('radiusV').textContent=$('radius').value;scheduleLoad()};
+function windVec(){const r=Number($('wind').value)*Math.PI/180;return[Math.sin(r),Math.cos(r)]}
+let meZone=false;
+function evaluate(c,rad,force){
+ let key='';
+ meZone=user?map.distance(user.getLatLng(),c)<=rad:false;
+ const ue=user&&user.getElement();if(ue)ue.classList.toggle('in-zone',meZone);
+ key+=meZone?'1':'0';
+ const cnt={school:0,house:0,other:0};
+ for(const b of bData){
+  const z=nearDist(c,b)<=rad;
+  if(z)cnt[b.cat]++;
+  if(z!==b.zone){b.zone=z;b.layer.setStyle(z?{color:'#ff3b20',fillColor:'#d65b43',fillOpacity:.8,weight:2}:b.style)}
+ }
+ key+='|'+cnt.school+','+cnt.house+','+cnt.other;
+ if(force||key!==lastKey){lastKey=key;renderSteps()}
+}
+function frame(ts){
+ if(!running)return;
+ if(!t0)t0=ts-progress*DUR;
+ progress=Math.min(1,(ts-t0)/DUR);
+ const R=Number($('radius').value),rad=R*0.2+R*0.8*progress,drift=R*0.7*progress,[ex,ny]=windVec();
+ const a=incident.getLatLng(),c=offset(a,ex*drift,ny*drift);
+ zone.setLatLng(c).setRadius(rad);
+ zone.setStyle({fillOpacity:0.2+0.12*Math.sin(ts/260)});
+ track.setLatLngs([a,c]);
+ evaluate(c,rad);
+ if(progress<1)raf=requestAnimationFrame(frame);
+ else{running=false;$('runBtn').textContent='▶ Запустить сценарий'}
+}
+function ensureZone(){
+ const a=incident.getLatLng();
+ if(!zone)zone=L.circle(a,{radius:1,color:'#d65b43',weight:2,fillColor:'#d65b43',fillOpacity:.25,dashArray:'6 5'}).addTo(map);
+ if(!track)track=L.polyline([a,a],{color:'#e3b65b',weight:2,dashArray:'4 6'}).addTo(map);
+}
+$('runBtn').onclick=async()=>{
+ if(running){running=false;cancelAnimationFrame(raf);$('runBtn').textContent='▶ Продолжить';return}
+ if(progress>=1)resetZone();
+ await loadBuildings();
+ ensureZone();running=true;t0=0;$('runBtn').textContent='⏸ Пауза';raf=requestAnimationFrame(frame);
+};
+function resetZone(){
+ running=false;cancelAnimationFrame(raf);progress=0;t0=0;lastKey='';
+ if(zone){map.removeLayer(zone);zone=null}
+ if(track){map.removeLayer(track);track=null}
+ meZone=false;{const ue=user&&user.getElement();if(ue)ue.classList.remove('in-zone')}
+ bData.forEach(b=>{if(b.zone){b.zone=false;b.layer.setStyle(b.style)}});
+ $('runBtn').textContent='▶ Запустить сценарий';
+ renderSteps();
+}
+$('resetBtn').onclick=resetZone;
+$('wind').onchange=()=>{if(!running)resetZone()};
+
+/* что делать дальше */
+const common=[
+ 'Получить официальное оповещение и подтвердить тип происшествия.',
+ 'Отметить на карте место происшествия и направление ветра.',
+ 'Оповестить людей в ближайших зданиях.',
+ 'Вести учёт людей и связь с экстренными службами.',
+ 'Действовать по указаниям МЧС и служб; при реальной ЧС звонить 112.'
+];
+const extra={
+ chem:['Не приближаться к источнику и не проверять место аварии самостоятельно.'],
+ rad:['Укрытие должно быть капитальным: чем толще стены и перекрытие между людьми и улицей и чем дальше от окон и крыши, тем лучше (слой грунта 14 см или бетона 10 см ослабляет излучение вдвое).','Если помещение вмещает не всех (например, 15 из 20), остальных разместить в другом капитальном или подвальном помещении либо в перекрытой щели со слоем земли 60–70 см.','Не принимать препараты йода без распоряжения здравоохранения; оставаться в укрытии минимум 24–48 ч до сигнала отбоя.'],
+ fire:['Не пользоваться лифтом, уходить от дыма и огня по безопасному выходу.'],
+ industrial:['Не трогать неизвестные вещества и предметы, держаться подальше от объекта.']
+};
+function act(b,kind,inZ){
+ if(b.role==='me')return inZ?(kind==='fire'?'уходить от дыма и огня по безопасному выходу, позвонить 112':'уйти в ближайшее капитальное здание, закрыть окна и двери, ждать указаний; не идти к месту происшествия'):'оставаться на месте, не приближаться к происшествию, следить за официальными сообщениями';
+ if(kind==='fire')return inZ?'эвакуироваться по безопасному выходу, не пользоваться лифтом, позвонить 112':'быть готовыми к эвакуации, следить за сообщениями';
+ return inZ?'укрыться внутри: закрыть окна и двери, отключить вентиляцию, заделать щели, ждать указаний':'оставаться внутри, закрыть окна, следить за сообщениями, быть готовыми к эвакуации';
+}
+function actCat(cat,kind,inZ){
+ if(cat==='school')return inZ?(kind==='fire'?'организованно эвакуировать детей, пересчитать, сообщить службам':'укрыть детей внутри: закрыть окна и двери, отключить вентиляцию, пересчитать детей, ждать указаний'):'быть готовыми к эвакуации, держать детей внутри, следить за сообщениями';
+ return act({role:'other'},kind,inZ);
+}
+function renderSteps(){
+ const kind=$('kind').value;
+ let h='';
+ if(zone){
+  const dist=user?Math.round(map.distance(user.getLatLng(),incident.getLatLng())):null;
+  h+='<h3>Моё местоположение</h3><p><b class="'+(meZone?'zin':'zout')+'">'+(meZone?'В зоне':'Вне зоны')+'</b>'+(dist!==null?' · до происшествия '+dist+' м':'')+': '+act({role:'me'},kind,meZone)+'.</p>';
+  if(bData.length){
+   ['school','house','other'].forEach(c=>{
+    const all=bData.filter(b=>b.cat===c),z=all.filter(b=>b.zone);
+    if(!all.length)return;
+    h+='<h3>'+CATN[c]+'</h3><p><span class="cnt '+(z.length?'zin':'zout')+'">В зоне: '+z.length+' из '+all.length+'</span></p>';
+    if(c!=='other'){
+     if(z.length){
+      const names=z.map(b=>b.name).filter(Boolean);
+      if(c==='school'&&names.length)h+='<p>'+names.slice(0,10).join(', ')+(names.length>10?' и ещё '+(names.length-10):'')+'</p>';
+      h+='<p><b class="zin">Те, что в зоне</b>: '+actCat(c,kind,true)+'.</p>';
+     }
+     if(z.length<all.length)h+='<p><b class="zout">Вне зоны</b>: '+actCat(c,kind,false)+'.</p>';
+    }
+   });
+  }else h+='<p>Здания из OpenStreetMap не загружены, показаны только две точки: ваше положение и происшествие.</p>';
+ }else{
+  h+='<p>Нажми «Запустить сценарий»: зона начнёт расти от красной точки и смещаться по ветру. Каждое здание, а также точка «Моё местоположение», которых она коснётся, подсветится красным, а здесь появятся действия для школ и жилых домов в зоне и вне её.</p>';
+ }
+ h+='<h3>Порядок действий</h3><ol>'+common.concat(extra[kind]||[]).map(s=>'<li>'+s+'</li>').join('')+'</ol>';
+ $('steps').innerHTML=h;
+}
+$('kind').onchange=renderSteps;
+$('subtype').onchange=e=>{const v=e.target.value;if(v.includes('Аммиак')||v.includes('Хлор')||v.includes('не установлено'))$('kind').value='chem';else if(v.includes('Радиационная'))$('kind').value='rad';else if(v.includes('Пожар'))$('kind').value='fire';renderSteps()};
+$('doseBtn').onclick=()=>{const r=Math.max(0,Number($('rate').value)||0),h=Math.max(0,Number($('hours').value)||0);$('doseOut').textContent='Условная накопленная доза: '+(r*h).toFixed(2)+' мкЗв'};
+mkUserDefault();renderSteps();readout();loadBuildings();
+</script></body></html>
