@@ -61,7 +61,7 @@ button{cursor:pointer;color:var(--amber);font-weight:700;margin-top:8px}button:h
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const map=L.map('map').setView([55.5,160],5);
+const map=L.map('map').setView([55.5,160],5);map.attributionControl.setPrefix('');
 const baseLayers={
  osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}),
  sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri'}),
