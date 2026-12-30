@@ -54,7 +54,27 @@ jobs:
             adb shell cat /sdcard/voice-window.xml > /tmp/voice-window.xml
             grep -q 'VOICE X PRO' /tmp/voice-window.xml
             grep -q 'ВКЛЮЧИТЬ ОБРАБОТКУ' /tmp/voice-window.xml
-            echo "Android 16 emulator launch/UI smoke test passed"
+            python3 - <<'PY'
+            import re
+            xml = open('/tmp/voice-window.xml', encoding='utf-8').read()
+            match = re.search(r'text="[^"]*ВКЛЮЧИТЬ ОБРАБОТКУ[^"]*"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"', xml)
+            if not match:
+                raise SystemExit("Start-processing control has no visible bounds")
+            x1,y1,x2,y2 = map(int, match.groups())
+            open('/tmp/voice-tap.txt','w').write(f"{(x1+x2)//2} {(y1+y2)//2}")
+            PY
+            read X Y < /tmp/voice-tap.txt
+            adb shell input tap "$X" "$Y"
+            sleep 5
+            adb shell uiautomator dump /sdcard/voice-window-after-tap.xml >/dev/null
+            adb shell cat /sdcard/voice-window-after-tap.xml > /tmp/voice-window-after-tap.xml
+            grep -q 'Обработка включена' /tmp/voice-window-after-tap.xml
+            adb logcat -d -t 3000 > /tmp/voice-x-pro-logcat-after-tap.txt
+            if grep -E 'FATAL EXCEPTION|Process: com.voicexpro' /tmp/voice-x-pro-logcat-after-tap.txt; then
+              echo "App crashed after starting microphone pipeline"
+              exit 1
+            fi
+            echo "Android 16 emulator launch, UI and microphone-start smoke test passed"
       - uses: actions/upload-artifact@v4
         with:
           name: VOICE-X-PRO-debug-APK
