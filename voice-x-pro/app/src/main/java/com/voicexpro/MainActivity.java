@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
     private CheckBox noiseReduction;
     private volatile boolean monitorProcessed = true;
     private volatile boolean noiseReductionEnabled = true;
+    private volatile NoiseSuppressor activeSuppressor;
     private volatile float pitch = 1.0f, gate = 0.012f;
     private volatile int selected = 0;
 
@@ -210,9 +211,11 @@ public class MainActivity extends Activity {
         tuneCard.addView(nrHint);
         noiseReduction.setOnCheckedChangeListener((button, checked) -> {
             noiseReductionEnabled = checked;
-            if (running.get()) {
-                status.setText(checked ? "Шумоподавление включено" : "Шумоподавление выключено");
+            NoiseSuppressor current = activeSuppressor;
+            if (current != null) {
+                try { current.setEnabled(checked); } catch (Exception ignored) {}
             }
+            if (running.get()) status.setText(checked ? "Шумоподавление включено" : "Шумоподавление выключено");
         });
 
         LinearLayout actionCard = makeCard(root, "03  /  УПРАВЛЕНИЕ", "Запусти мониторинг, чтобы проверить аудиотракт.");
@@ -322,6 +325,7 @@ public class MainActivity extends Activity {
             final AudioRecord audioIn = rec;
             final AudioTrack audioOut = track;
             final NoiseSuppressor ns = suppressor;
+            activeSuppressor = ns;
             running.set(true);
             audioIn.startRecording();
             audioOut.play();
@@ -367,6 +371,7 @@ public class MainActivity extends Activity {
                     audioIn.release();
                     audioOut.release();
                     if(ns!=null) ns.release();
+                    if(activeSuppressor==ns) activeSuppressor=null;
                     running.set(false);
                     runOnUiThread(() -> {
                         if (!isFinishing()) status.setText("Обработка остановлена");
@@ -379,6 +384,7 @@ public class MainActivity extends Activity {
         } catch(Exception e) {
             running.set(false);
             if (suppressor != null) suppressor.release();
+            activeSuppressor = null;
             if (rec != null) rec.release();
             if (track != null) track.release();
             status.setText("Ошибка аудио: "+e.getMessage());
