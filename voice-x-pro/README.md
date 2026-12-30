@@ -16,3 +16,7 @@ The current pitch control is a simple resampling effect, not a high-quality form
 
 ## Build
 Open this folder in Android Studio, or run `gradle assembleDebug` from this folder with Android SDK installed.
+
+
+## Build trigger
+A follow-up commit ensures the Android workflow is picked up on this branch.
