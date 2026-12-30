@@ -5,9 +5,11 @@ import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.media.*;
 import android.os.*;
-import android.bluetooth.BluetoothProfile;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -15,50 +17,130 @@ public class MainActivity extends Activity {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private Thread audioThread;
     private AudioManager audioManager;
-    private TextView status, route;
+    private TextView status, route, startLabel;
     private Spinner preset;
     private SeekBar strength, noise;
     private volatile float pitch = 1.0f, gate = 0.012f;
     private volatile int selected = 0;
 
+    private static final int BG = Color.rgb(13, 10, 25);
+    private static final int PANEL = Color.rgb(27, 20, 45);
+    private static final int PANEL_ALT = Color.rgb(35, 25, 57);
+    private static final int PURPLE = Color.rgb(168, 105, 255);
+    private static final int PINK = Color.rgb(231, 104, 255);
+    private static final int MUTED = Color.rgb(174, 163, 199);
+
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         audioManager = (AudioManager)getSystemService(AUDIO_SERVICE);
-        getWindow().getDecorView().setSystemUiVisibility(0);
-        getWindow().setStatusBarColor(Color.rgb(10,14,20));
-        getWindow().setNavigationBarColor(Color.rgb(10,14,20));
+        getWindow().setStatusBarColor(Color.rgb(13, 10, 25));
+        getWindow().setNavigationBarColor(Color.rgb(13, 10, 25));
+        if (Build.VERSION.SDK_INT >= 29) getWindow().getDecorView().setSystemUiVisibility(0);
         buildUi();
         updateRoute();
     }
 
+    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private GradientDrawable shape(int color, int stroke, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        if (stroke != 0) d.setStroke(dp(1), stroke);
+        return d;
+    }
+
+    private TextView text(String s, int size, int color) {
+        TextView t = new TextView(this);
+        t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        return t;
+    }
+
+    private LinearLayout vertical() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private LinearLayout.LayoutParams lp(int w, int h) {
+        return new LinearLayout.LayoutParams(w < 0 ? w : dp(w), h < 0 ? h : dp(h));
+    }
+
     private void buildUi() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(24,28,24,20);
-        root.setBackgroundColor(Color.rgb(10,14,20));
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(BG);
+        LinearLayout root = vertical();
+        root.setPadding(dp(20), dp(18), dp(20), dp(26));
         scroll.addView(root);
         setContentView(scroll);
 
-        TextView logo = text("VOICE X PRO", 28, Color.WHITE);
-        logo.setGravity(Gravity.CENTER);
-        root.addView(logo);
-        TextView sub = text("MIC FX  •  LOW LATENCY  •  ANDROID", 11, Color.rgb(80,210,180));
-        sub.setGravity(Gravity.CENTER);
-        root.addView(sub);
+        LinearLayout brandRow = new LinearLayout(this);
+        brandRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView orb = text("✦", 29, PINK);
+        orb.setGravity(Gravity.CENTER);
+        GradientDrawable orbBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.rgb(115, 65, 220), Color.rgb(213, 91, 235)});
+        orbBg.setCornerRadius(dp(17)); orb.setBackground(orbBg);
+        orb.setLayoutParams(lp(52, 52));
+        brandRow.addView(orb);
+        LinearLayout brandText = vertical();
+        brandText.setPadding(dp(12), 0, 0, 0);
+        TextView logo = text("VOICE X PRO", 23, Color.WHITE);
+        logo.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        brandText.addView(logo);
+        TextView sub = text("REAL-TIME VOICE STUDIO", 10, Color.rgb(196, 145, 255));
+        sub.setLetterSpacing(0.13f);
+        brandText.addView(sub);
+        brandRow.addView(brandText, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView tag = text("BETA", 10, Color.WHITE);
+        tag.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        tag.setPadding(dp(11), dp(7), dp(11), dp(7));
+        tag.setBackground(shape(Color.rgb(77, 43, 119), Color.rgb(143, 91, 205), 30));
+        brandRow.addView(tag);
+        root.addView(brandRow);
 
-        status = text("Готов к запуску", 15, Color.WHITE);
-        status.setPadding(0,28,0,12); root.addView(status);
-        route = text("",13,Color.LTGRAY); root.addView(route);
+        TextView hero = text("ТВОЙ ГОЛОС.\nТВОИ ПРАВИЛА.", 27, Color.WHITE);
+        hero.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        hero.setLineSpacing(dp(2), 1f);
+        hero.setPadding(0, dp(27), 0, dp(7));
+        root.addView(hero);
+        TextView intro = text("Настрой звучание и проверь обработку микрофона в реальном времени.", 13, MUTED);
+        intro.setLineSpacing(dp(3), 1f);
+        root.addView(intro);
 
-        root.addView(text("Голосовой профиль",18,Color.WHITE));
-        String[] names={"Нейтральный","Мужской — ниже","Девушка — выше","Мультяшный высокий","Видео-образец (настройка вручную)"};
+        LinearLayout statusCard = vertical();
+        statusCard.setPadding(dp(16), dp(15), dp(16), dp(15));
+        statusCard.setBackground(shape(PANEL_ALT, Color.rgb(91, 61, 133), 20));
+        LinearLayout.LayoutParams statusLp = lp(-1, -2); statusLp.topMargin = dp(22);
+        root.addView(statusCard, statusLp);
+        LinearLayout statusTop = new LinearLayout(this);
+        statusTop.setGravity(Gravity.CENTER_VERTICAL);
+        TextView dot = text("●", 12, Color.rgb(190, 145, 255));
+        statusTop.addView(dot);
+        TextView caption = text("  СИСТЕМА АУДИО", 10, MUTED);
+        caption.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        caption.setLetterSpacing(0.1f);
+        statusTop.addView(caption);
+        statusCard.addView(statusTop);
+        status = text("Готов к запуску", 17, Color.WHITE);
+        status.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        status.setPadding(0, dp(8), 0, dp(4));
+        statusCard.addView(status);
+        route = text("", 11, MUTED);
+        route.setLineSpacing(dp(2), 1f);
+        statusCard.addView(route);
+
+        LinearLayout profileCard = makeCard(root, "01  /  ВЫБЕРИ ГОЛОС", "Выбери основу, затем подстрой высоту вручную.");
+        String[] names={"Нейтральный","Мужской — ниже","Девушка — выше","Мультяшный высокий","Видео-образец — вручную"};
         preset = new Spinner(this);
         preset.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, names));
-        root.addView(preset);
+        preset.setBackground(shape(Color.rgb(45, 32, 68), Color.rgb(105, 76, 145), 13));
+        preset.setPadding(dp(12), dp(4), dp(12), dp(4));
+        profileCard.addView(preset, lp(-1, 50));
         preset.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             public void onNothingSelected(android.widget.AdapterView<?> p){}
-            public void onItemSelected(android.widget.AdapterView<?> p, android.view.View v,int pos,long id){
+            public void onItemSelected(android.widget.AdapterView<?> p, View v,int pos,long id){
                 selected=pos;
                 float[] vals={1.0f,0.82f,1.18f,1.34f,1.0f};
                 pitch=vals[pos];
@@ -66,33 +148,104 @@ public class MainActivity extends Activity {
             }
         });
 
-        root.addView(text("Высота голоса",15,Color.WHITE));
-        strength = new SeekBar(this); strength.setMax(150); strength.setProgress(100); root.addView(strength);
+        LinearLayout tuneCard = makeCard(root, "02  /  НАСТРОЙКА ЗВУКА", "Меняй параметры и подбирай комфортное звучание.");
+        addSliderTitle(tuneCard, "Высота голоса", "PITCH");
+        strength = new SeekBar(this);
+        styleSeek(strength); strength.setMax(150); strength.setProgress(100);
+        tuneCard.addView(strength, lp(-1, 42));
         strength.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar s,int p,boolean u){ pitch=Math.max(0.65f,Math.min(1.5f,p/100f)); }
             public void onStartTrackingTouch(SeekBar s){} public void onStopTrackingTouch(SeekBar s){}
         });
-        root.addView(text("Шумовой порог",15,Color.WHITE));
-        noise = new SeekBar(this); noise.setMax(80); noise.setProgress(12); root.addView(noise);
+        addSliderTitle(tuneCard, "Шумовой порог", "GATE");
+        noise = new SeekBar(this);
+        styleSeek(noise); noise.setMax(80); noise.setProgress(12);
+        tuneCard.addView(noise, lp(-1, 42));
         noise.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar s,int p,boolean u){ gate=p/1000f; }
             public void onStartTrackingTouch(SeekBar s){} public void onStopTrackingTouch(SeekBar s){}
         });
 
-        Button start = new Button(this); start.setText("▶  ВКЛЮЧИТЬ ОБРАБОТКУ"); root.addView(start);
+        LinearLayout actionCard = makeCard(root, "03  /  УПРАВЛЕНИЕ", "Запусти мониторинг, чтобы проверить аудиотракт.");
+        Button start = new Button(this);
+        start.setAllCaps(false);
+        start.setText("▶   ВКЛЮЧИТЬ ОБРАБОТКУ");
+        start.setTextColor(Color.WHITE);
+        start.setTextSize(14);
+        start.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        start.setBackground(shape(Color.rgb(133, 73, 220), Color.rgb(193, 139, 255), 15));
+        start.setElevation(dp(4));
+        actionCard.addView(start, lp(-1, 54));
         start.setOnClickListener(v -> { if(running.get()) stopAudio(); else startAudio(); });
-        Button refresh = new Button(this); refresh.setText("Обновить аудиоустройство"); root.addView(refresh);
+        Button refresh = new Button(this);
+        refresh.setAllCaps(false);
+        refresh.setText("↻   Обновить аудиоустройство");
+        refresh.setTextColor(Color.rgb(220, 202, 255));
+        refresh.setTextSize(13);
+        refresh.setBackground(shape(Color.rgb(48, 34, 72), Color.rgb(105, 77, 145), 14));
+        LinearLayout.LayoutParams refreshLp = lp(-1, 48); refreshLp.topMargin = dp(10);
+        actionCard.addView(refresh, refreshLp);
         refresh.setOnClickListener(v -> updateRoute());
 
-        TextView note=text("Важно: Android не позволяет обычному приложению подменять микрофон для Discord, MAX или PUBG. Эта версия обрабатывает и воспроизводит звук внутри приложения для проверки цепочки микрофона и эффектов. Для передачи обработанного голоса в другие приложения потребуется совместимый внешний USB-аудиомикшер/виртуальный микрофон либо системная интеграция.",12,Color.rgb(190,195,205));
-        note.setPadding(0,22,0,0); root.addView(note);
+        LinearLayout info = vertical();
+        info.setPadding(dp(15), dp(14), dp(15), dp(14));
+        info.setBackground(shape(Color.rgb(25, 20, 38), Color.rgb(73, 57, 98), 16));
+        LinearLayout.LayoutParams infoLp = lp(-1, -2); infoLp.topMargin = dp(16);
+        root.addView(info, infoLp);
+        TextView infoTitle = text("ⓘ  ВАЖНО О ПОДКЛЮЧЕНИИ", 11, Color.rgb(199, 157, 255));
+        infoTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        info.addView(infoTitle);
+        TextView note=text("Android не позволяет обычному приложению подменять микрофон для Discord, MAX или PUBG. Эта версия обрабатывает и воспроизводит звук внутри приложения. Для передачи изменённого голоса в другие приложения потребуется совместимый внешний USB-аудиомикшер/виртуальный микрофон либо системная интеграция.",11,MUTED);
+        note.setLineSpacing(dp(3), 1f);
+        note.setPadding(0, dp(8), 0, 0);
+        info.addView(note);
+
+        TextView footer = text("VOICE X PRO  •  AUDIO LAB", 9, Color.rgb(111, 94, 139));
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(0, dp(20), 0, 0);
+        root.addView(footer);
     }
 
-    private TextView text(String s,int size,int color){ TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color); return t; }
+    private LinearLayout makeCard(LinearLayout root, String heading, String hint) {
+        LinearLayout card = vertical();
+        card.setPadding(dp(16), dp(16), dp(16), dp(15));
+        card.setBackground(shape(PANEL, Color.rgb(65, 48, 91), 19));
+        LinearLayout.LayoutParams p = lp(-1, -2); p.topMargin = dp(15);
+        root.addView(card, p);
+        TextView h = text(heading, 11, Color.rgb(202, 157, 255));
+        h.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        h.setLetterSpacing(0.06f);
+        card.addView(h);
+        TextView desc = text(hint, 11, MUTED);
+        desc.setPadding(0, dp(6), 0, dp(13));
+        card.addView(desc);
+        return card;
+    }
+
+    private void addSliderTitle(LinearLayout card, String title, String code) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView left = text(title, 13, Color.WHITE);
+        left.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        row.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView right = text(code, 9, Color.rgb(167, 130, 210));
+        right.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        row.addView(right);
+        LinearLayout.LayoutParams p = lp(-1, -2); p.topMargin = dp(5);
+        card.addView(row, p);
+    }
+
+    private void styleSeek(SeekBar s) {
+        if (Build.VERSION.SDK_INT >= 21) {
+            s.setProgressTintList(android.content.res.ColorStateList.valueOf(PURPLE));
+            s.setThumbTintList(android.content.res.ColorStateList.valueOf(PINK));
+            s.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(77, 62, 95)));
+        }
+    }
 
     private void updateRoute() {
         String device = audioManager.isBluetoothScoOn() ? "Bluetooth SCO" : (audioManager.isWiredHeadsetOn() ? "Проводная гарнитура" : "Системный аудиомаршрут");
-        route.setText("Выход/вход: " + device + "\nBluetooth и проводные устройства поддерживаются Android; доступность микрофона зависит от адаптера.");
+        route.setText("Вход/выход: " + device + "\nДоступность микрофона зависит от подключённого адаптера.");
     }
 
     private void startAudio() {
