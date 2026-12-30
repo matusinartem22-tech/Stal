@@ -318,9 +318,15 @@ public class MainActivity extends Activity {
                 new AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
                 min*2,AudioTrack.MODE_STREAM,AudioManager.AUDIO_SESSION_ID_GENERATE);
             if(rec.getState()!=AudioRecord.STATE_INITIALIZED || track.getState()!=AudioTrack.STATE_INITIALIZED) throw new IllegalStateException("Не удалось открыть аудиоустройство");
-            if (NoiseSuppressor.isAvailable()) {
-                suppressor = NoiseSuppressor.create(rec.getAudioSessionId());
-                if (suppressor != null) suppressor.setEnabled(noiseReductionEnabled);
+            // Use the Android platform noise suppressor when the device exposes it.
+            // Failure to create this optional effect must not prevent microphone monitoring.
+            try {
+                if (NoiseSuppressor.isAvailable()) {
+                    suppressor = NoiseSuppressor.create(rec.getAudioSessionId());
+                    if (suppressor != null) suppressor.setEnabled(noiseReductionEnabled);
+                }
+            } catch (Exception effectError) {
+                suppressor = null;
             }
             final AudioRecord audioIn = rec;
             final AudioTrack audioOut = track;
@@ -380,7 +386,9 @@ public class MainActivity extends Activity {
                 }
             },"VoiceX-Audio");
             audioThread.start();
-            status.setText("Мониторинг включён • " + rate + " Hz");
+            status.setText((noiseReductionEnabled && suppressor == null
+                    ? "Мониторинг включён • системный шумодав недоступен"
+                    : "Мониторинг включён • " + rate + " Hz"));
         } catch(Exception e) {
             running.set(false);
             if (suppressor != null) suppressor.release();
