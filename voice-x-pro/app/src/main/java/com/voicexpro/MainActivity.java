@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.media.*;
+import android.media.audiofx.NoiseSuppressor;
 import android.os.*;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -20,6 +21,10 @@ public class MainActivity extends Activity {
     private TextView status, route, startLabel;
     private Spinner preset;
     private SeekBar strength, noise;
+    private RadioGroup monitorMode;
+    private CheckBox noiseReduction;
+    private volatile boolean monitorProcessed = true;
+    private volatile boolean noiseReductionEnabled = true;
     private volatile float pitch = 1.0f, gate = 0.012f;
     private volatile int selected = 0;
 
@@ -166,6 +171,50 @@ public class MainActivity extends Activity {
             public void onStartTrackingTouch(SeekBar s){} public void onStopTrackingTouch(SeekBar s){}
         });
 
+        TextView compareTitle = text("ПРОВЕРКА ЗВУКА ДО / ПОСЛЕ", 11, Color.rgb(202, 157, 255));
+        compareTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        compareTitle.setPadding(0, dp(18), 0, dp(8));
+        tuneCard.addView(compareTitle);
+        TextView compareHint = text("Переключайся между исходным микрофоном и обработанным голосом.", 11, MUTED);
+        compareHint.setPadding(0, 0, 0, dp(8));
+        tuneCard.addView(compareHint);
+        monitorMode = new RadioGroup(this);
+        monitorMode.setOrientation(RadioGroup.HORIZONTAL);
+        RadioButton raw = new RadioButton(this);
+        raw.setId(View.generateViewId());
+        raw.setText("До обработки");
+        raw.setTextColor(Color.WHITE);
+        raw.setButtonTintList(android.content.res.ColorStateList.valueOf(PURPLE));
+        RadioButton wet = new RadioButton(this);
+        wet.setId(View.generateViewId());
+        wet.setText("После обработки");
+        wet.setTextColor(Color.WHITE);
+        wet.setButtonTintList(android.content.res.ColorStateList.valueOf(PINK));
+        monitorMode.addView(raw, new RadioGroup.LayoutParams(0, dp(48), 1));
+        monitorMode.addView(wet, new RadioGroup.LayoutParams(0, dp(48), 1));
+        monitorMode.check(wet.getId());
+        monitorProcessed = true;
+        monitorMode.setOnCheckedChangeListener((group, checkedId) -> monitorProcessed = checkedId == wet.getId());
+        tuneCard.addView(monitorMode);
+        noiseReduction = new CheckBox(this);
+        noiseReduction.setText("Включить шумоподавление микрофона");
+        noiseReduction.setTextColor(Color.WHITE);
+        noiseReduction.setButtonTintList(android.content.res.ColorStateList.valueOf(PINK));
+        noiseReduction.setChecked(true);
+        noiseReductionEnabled = true;
+        LinearLayout.LayoutParams nrLp = lp(-1, 48);
+        nrLp.topMargin = dp(7);
+        tuneCard.addView(noiseReduction, nrLp);
+        TextView nrHint = text("Системный NoiseSuppressor Android подавляет постоянный фоновый шум. Эффект зависит от телефона и гарнитуры; полная тишина при разговоре не гарантируется.", 10, MUTED);
+        nrHint.setLineSpacing(dp(2), 1f);
+        tuneCard.addView(nrHint);
+        noiseReduction.setOnCheckedChangeListener((button, checked) -> {
+            noiseReductionEnabled = checked;
+            if (running.get()) {
+                status.setText(checked ? "Шумоподавление включено" : "Шумоподавление выключено");
+            }
+        });
+
         LinearLayout actionCard = makeCard(root, "03  /  УПРАВЛЕНИЕ", "Запусти мониторинг, чтобы проверить аудиотракт.");
         Button start = new Button(this);
         start.setAllCaps(false);
@@ -255,39 +304,86 @@ public class MainActivity extends Activity {
         int rate=44100;
         int min=AudioRecord.getMinBufferSize(rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
         if(min<=0){ status.setText("Микрофон не поддерживается"); return; }
+        AudioRecord rec = null;
+        AudioTrack track = null;
+        NoiseSuppressor suppressor = null;
         try {
             audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
             if (Build.VERSION.SDK_INT < 31) { audioManager.startBluetoothSco(); audioManager.setBluetoothScoOn(true); }
-            AudioRecord rec=new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,min*2);
-            AudioTrack track=new AudioTrack(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
+            rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,min*2);
+            track = new AudioTrack(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
                 new AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
                 min*2,AudioTrack.MODE_STREAM,AudioManager.AUDIO_SESSION_ID_GENERATE);
             if(rec.getState()!=AudioRecord.STATE_INITIALIZED || track.getState()!=AudioTrack.STATE_INITIALIZED) throw new IllegalStateException("Не удалось открыть аудиоустройство");
-            running.set(true); rec.startRecording(); track.play();
+            if (NoiseSuppressor.isAvailable()) {
+                suppressor = NoiseSuppressor.create(rec.getAudioSessionId());
+                if (suppressor != null) suppressor.setEnabled(noiseReductionEnabled);
+            }
+            final AudioRecord audioIn = rec;
+            final AudioTrack audioOut = track;
+            final NoiseSuppressor ns = suppressor;
+            running.set(true);
+            audioIn.startRecording();
+            audioOut.play();
             audioThread=new Thread(() -> {
-                short[] in=new short[min/2], out=new short[min/2];
+                short[] in=new short[Math.max(256,min/2)], out=new short[Math.max(256,min/2)];
                 float prev=0, dc=0;
-                while(running.get()) {
-                    int n=rec.read(in,0,in.length);
-                    if(n<=0) continue;
-                    float ratio=pitch;
-                    for(int i=0;i<n;i++){
-                        float x=in[Math.min(n-1,(int)(i*ratio))]/32768f;
-                        dc=0.995f*dc+0.005f*x;
-                        x-=dc;
-                        float mag=Math.abs(x);
-                        if(mag<gate) x=0;
-                        x=0.85f*x+0.15f*prev; prev=x;
-                        out[i]=(short)(Math.max(-1f,Math.min(1f,x))*32767);
+                try {
+                    while(running.get()) {
+                        int n=audioIn.read(in,0,in.length);
+                        if(n==AudioRecord.ERROR_DEAD_OBJECT) {
+                            runOnUiThread(() -> status.setText("Аудиоустройство отключилось"));
+                            break;
+                        }
+                        if(n<=0) continue;
+                        boolean processed = monitorProcessed;
+                        float ratio=pitch;
+                        for(int i=0;i<n;i++){
+                            float x=in[i]/32768f;
+                            if(processed) {
+                                // Basic gate + DC removal; Android NoiseSuppressor handles supported acoustic noise reduction.
+                                dc=0.995f*dc+0.005f*x;
+                                x-=dc;
+                                if(Math.abs(x)<gate) x=0;
+                                x=0.85f*x+0.15f*prev;
+                                prev=x;
+                                if (Math.abs(ratio-1.0f)>0.001f) {
+                                    int sourceIndex=Math.min(n-1,(int)(i*ratio));
+                                    x=in[sourceIndex]/32768f;
+                                    x-=dc;
+                                    if(Math.abs(x)<gate) x=0;
+                                }
+                            }
+                            out[i]=(short)(Math.max(-1f,Math.min(1f,x))*32767);
+                        }
+                        int written=audioOut.write(out,0,n);
+                        if(written<0) break;
                     }
-                    track.write(out,0,n);
+                } catch (Exception e) {
+                    runOnUiThread(() -> status.setText("Ошибка аудиопотока"));
+                } finally {
+                    try { audioIn.stop(); } catch(Exception ignored) {}
+                    try { audioOut.pause(); audioOut.flush(); audioOut.stop(); } catch(Exception ignored) {}
+                    audioIn.release();
+                    audioOut.release();
+                    if(ns!=null) ns.release();
+                    running.set(false);
+                    runOnUiThread(() -> {
+                        if (!isFinishing()) status.setText("Обработка остановлена");
+                        updateRoute();
+                    });
                 }
-                try{rec.stop();}catch(Exception ignored){}
-                rec.release(); track.stop(); track.release();
             },"VoiceX-Audio");
             audioThread.start();
-            status.setText("Обработка включена • " + rate + " Hz");
-        } catch(Exception e) { running.set(false); status.setText("Ошибка аудио: "+e.getMessage()); audioManager.setMode(AudioManager.MODE_NORMAL); }
+            status.setText("Мониторинг включён • " + rate + " Hz");
+        } catch(Exception e) {
+            running.set(false);
+            if (suppressor != null) suppressor.release();
+            if (rec != null) rec.release();
+            if (track != null) track.release();
+            status.setText("Ошибка аудио: "+e.getMessage());
+            audioManager.setMode(AudioManager.MODE_NORMAL);
+        }
     }
 
     private void stopAudio() {
