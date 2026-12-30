@@ -30,6 +30,12 @@ jobs:
           unzip -l "$APK"
           unzip -p "$APK" classes2.dex | strings | grep -q 'VOICE X PRO'
           sha256sum "$APK"
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VOICE-X-PRO-debug-APK
+          path: voice-x-pro/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
       - name: Emulator smoke test (Android 16)
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -37,7 +43,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -camera-back none
+          emulator-boot-timeout: 600
           disable-animations: true
           script: |
             adb install -r voice-x-pro/app/build/outputs/apk/debug/app-debug.apk
@@ -75,8 +82,3 @@ jobs:
               exit 1
             fi
             echo "Android 16 emulator launch, UI and microphone-start smoke test passed"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: VOICE-X-PRO-debug-APK
-          path: voice-x-pro/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
